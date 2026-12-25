@@ -94,50 +94,51 @@ const toggleExpand = () => {
   }
 }
 
-const formattedDescription = computed(() => {
-  // // 使用正则表达式匹配所有以 # 开头的单词
-  // const tags = props.description.split(/(#\S+)/)
-  // const formattedParts = tags.map((tag, index) => {
-  //   if (index === 1) {
-  //     return `<span class="tag"><span>${tag}</span></span>`
-  //   } else if (tag.startsWith('#')) {
-  //     return `<span><span> </span></span>
-  //     <span class="tag"><span>${tag}</span></span>`
-  //   } else {
-  //     return `<span><span>${tag}</span></span>`
-  //   }
-  // })
-  // return formattedParts.join('')
+type DescriptionSegment =
+  | { type: 'text'; text: string }
+  | { type: 'user'; text: string; secUid: string }
+  | { type: 'hashtag'; text: string; hashtagId: string }
 
-  let parsedContent = props.description
-  let textExtra = props.textExtra
-  // 1. 根据传入的textExtra，替换content中的文本额外信息
-  if (textExtra && textExtra.length > 0) {
-    // 按 start 位置降序排列，避免替换时影响后续替换
-    textExtra.sort((a, b) => b.start - a.start)
+const formattedDescription = computed<DescriptionSegment[]>(() => {
+  const content = props.description ?? ''
+  const segments: DescriptionSegment[] = []
 
-    textExtra.forEach((item) => {
-      // 处理用户名
-      if (item.type === 0) {
-        const username = props.description.slice(item.start, item.end).trim()
-        const replacement = `<a href="/user/${item.sec_uid}" class="header-name-link" target="_blank"><span>${username}</span></a>`
-        parsedContent =
-          parsedContent.slice(0, item.start) +
-          replacement +
-          parsedContent.slice(item.end)
-      }
-      // 处理标签
-      else if (item.type === 1) {
-        const tag = props.description.slice(item.start, item.end).trim()
-        const replacement = `<a href="/tag/${item.hashtag_id}" class="hashtag-link" target="_blank"><span class="tag"><span>${tag}</span></span></a>`
-        parsedContent =
-          parsedContent.slice(0, item.start) +
-          replacement +
-          parsedContent.slice(item.end)
-      }
-    })
+  // 1. 根据传入的textExtra，按 start 升序切出：普通文本 -> @用户 / #话题
+  const textExtra = [...(props.textExtra ?? [])]
+    .filter(
+      (item) =>
+        Number.isInteger(item.start) &&
+        Number.isInteger(item.end) &&
+        item.end > item.start &&
+        item.start >= 0 &&
+        item.end <= content.length
+    )
+    .sort((a, b) => a.start - b.start)
+
+  let cursor = 0
+  textExtra.forEach((item) => {
+    if (item.start < cursor) return
+    if (item.start > cursor) {
+      segments.push({ type: 'text', text: content.slice(cursor, item.start) })
+    }
+    const text = content.slice(item.start, item.end).trim()
+    // 处理用户名
+    if (item.type === 0) {
+      segments.push({ type: 'user', text, secUid: item.sec_uid ?? '' })
+    }
+    // 处理标签
+    else if (item.type === 1) {
+      segments.push({ type: 'hashtag', text, hashtagId: item.hashtag_id ?? '' })
+    } else {
+      segments.push({ type: 'text', text: content.slice(item.start, item.end) })
+    }
+    cursor = item.end
+  })
+  if (cursor < content.length) {
+    segments.push({ type: 'text', text: content.slice(cursor) })
   }
-  return parsedContent
+
+  return segments
 })
 </script>
 <template>
@@ -152,7 +153,27 @@ const formattedDescription = computed(() => {
           {{ expanded ? '收起' : '展开' }}
         </button>
       </div>
-      <span class="text" ref="textEl" v-html="formattedDescription"></span>
+      <span class="text" ref="textEl">
+        <template v-for="(segment, index) in formattedDescription" :key="index">
+          <a
+            v-if="segment.type === 'user'"
+            :href="`/user/${segment.secUid}`"
+            class="header-name-link"
+            target="_blank"
+          >
+            <span>{{ segment.text }}</span>
+          </a>
+          <a
+            v-else-if="segment.type === 'hashtag'"
+            :href="`/tag/${segment.hashtagId}`"
+            class="hashtag-link"
+            target="_blank"
+          >
+            <span class="tag"><span>{{ segment.text }}</span></span>
+          </a>
+          <template v-else>{{ segment.text }}</template>
+        </template>
+      </span>
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, toRefs } from 'vue'
 import type { ISugItem } from '@/api/tyeps/request_response/searchSugRes'
+import { highlightKeyword } from '@/utils/html'
 
 const props = defineProps<{
   /** 搜索关键词 */
@@ -31,19 +32,10 @@ const resultList = computed(() => {
 /**
  * @description 高亮搜索关键词
  * @param text 原始文本
- * @returns 带高亮标签的HTML字符串
+ * @returns 带高亮标签的HTML字符串（文本已转义，仅保留高亮 span 标签）
  */
-const highlightedText = (text: string) => {
-  if (!searchText.value) {
-    return text
-  }
-
-  // 使用正则表达式进行全局搜索和替换，将匹配的关键字用 <span> 包裹以实现高亮
-  const regex = new RegExp(searchText.value, 'gi')
-  return text.replace(regex, (match: string) => {
-    return `<span class="selected">${match}</span>`
-  })
-}
+const highlightedText = (text: string) =>
+  highlightKeyword(text, searchText.value, 'selected')
 </script>
 <template>
   <div class="search-result">

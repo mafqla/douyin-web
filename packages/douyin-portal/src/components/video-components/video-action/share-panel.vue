@@ -5,6 +5,7 @@ import type { IImAvatarInfo } from '@/api/tyeps/request_response/imRelationRes'
 import type { BitRate } from '@/api/tyeps/common/video'
 import { Toast } from '@/components/ui/toast'
 import { Loading } from '@/components/common'
+import { highlightKeyword, escapeHtml } from '@/utils/html'
 
 // 分享面板中使用的简化用户类型
 interface IShareUser {
@@ -140,13 +141,9 @@ const filteredFriendList = computed(() => {
   })
 })
 
-// 高亮搜索关键词
-const highlightText = (text: string) => {
-  if (!isSearching.value || !text) return text
-  const query = searchQuery.value
-  const regex = new RegExp(`(${query})`, 'gi')
-  return text.replace(regex, '<span class="highlight">$1</span>')
-}
+// 高亮搜索关键词（文本已转义，仅保留高亮 span 标签）
+const highlightText = (text: string) =>
+  isSearching.value ? highlightKeyword(text, searchQuery.value.trim()) : escapeHtml(text)
 
 // 获取IM关系列表（分享好友列表）
 const fetchImRelationList = async (isLoadMore = false) => {

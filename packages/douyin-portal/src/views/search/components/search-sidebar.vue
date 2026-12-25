@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Word } from '@/api/tyeps/request_response/searchResponse'
 import { ref } from 'vue'
+import { escapeHtml, escapeRegExp } from '@/utils/html'
 
 const props = defineProps({
   searchData: {
@@ -15,7 +16,8 @@ const props = defineProps({
 
 const word = ref(props.searchData)
 const highlightText = (text: string, query: string): string => {
-  const regexQuery = new RegExp(`[${query}]+`, 'gi')
+  if (!query) return escapeHtml(text)
+  const regexQuery = new RegExp(`[${escapeRegExp(query)}]+`, 'gi')
   const matches: string[] = []
 
   // 将每个连续匹配的字符串存储到数组中
@@ -24,7 +26,7 @@ const highlightText = (text: string, query: string): string => {
     return match
   })
 
-  // 处理过滤后的文本
+  // 处理过滤后的文本（文本已转义，仅保留我们生成的 span 标签）
   const filteredText: string[] = []
   let currentIndex = 0
 
@@ -32,19 +34,20 @@ const highlightText = (text: string, query: string): string => {
     const index = text.indexOf(match, currentIndex)
     if (index > currentIndex) {
       filteredText.push(
-        `<span class="default-margin">${text.substring(
-          currentIndex,
-          index
+        `<span class="default-margin">${escapeHtml(
+          text.substring(currentIndex, index)
         )}</span>`
       )
     }
-    filteredText.push(`<span class="highlight-text">${match}</span>`)
+    filteredText.push(`<span class="highlight-text">${escapeHtml(match)}</span>`)
     currentIndex = index + match.length
   })
 
   if (currentIndex < text.length) {
     filteredText.push(
-      `<span class="default-margin">${text.substring(currentIndex)}</span>`
+      `<span class="default-margin">${escapeHtml(
+        text.substring(currentIndex)
+      )}</span>`
     )
   }
 

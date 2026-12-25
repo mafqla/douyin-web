@@ -5,7 +5,7 @@ import DyInput from '@/components/common/dy-input/index.vue'
 import commentExpand from './comment-expand.vue'
 import SharePanel from '../video-action/share-panel.vue'
 import { useCount } from '@/hooks'
-import { handleCommentParser } from '@/utils/commentParser'
+import { parseComment } from '@/utils/commentParser'
 import formatTime from '@/utils/date-format'
 import {
   computed,
@@ -68,6 +68,11 @@ const openPreview = (index: number) => {
 // 响应式时间显示，自动更新
 const timeKey = ref(0)
 let timeUpdateTimer: ReturnType<typeof setInterval> | null = null
+
+/** 评论内容片段：@用户、[表情] 和普通文本，由模板渲染 */
+const commentSegments = computed(() =>
+  parseComment(props.text ?? '', props.text_extra)
+)
 
 const displayTime = computed(() => {
   // timeKey 用于触发重新计算
@@ -411,9 +416,25 @@ const getInitialImageUrl = (item: any, index: number): string => {
         </div>
         <div class="comment-item-content-text">
           <span class="comment-item-content-text-text">
-            <span
-              v-html="handleCommentParser(props.text ?? '', props.text_extra)"
-            >
+            <span>
+              <template v-for="(segment, index) in commentSegments" :key="index">
+                <a
+                  v-if="segment.type === 'user'"
+                  :href="`/user/${segment.secUid}`"
+                  class="header-name-link"
+                  target="_blank"
+                >
+                  <span>{{ segment.text }}</span>
+                </a>
+                <img
+                  v-else-if="segment.type === 'emoji'"
+                  class="emoji-img"
+                  :src="segment.url"
+                  :alt="segment.text"
+                  style="margin: 0px 4px; vertical-align: text-bottom"
+                />
+                <template v-else>{{ segment.text }}</template>
+              </template>
             </span>
             <div class="comment-img-list" v-if="props.image_list">
               <div

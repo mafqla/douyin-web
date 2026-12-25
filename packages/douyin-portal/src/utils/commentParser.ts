@@ -1,5 +1,12 @@
 import type { TextExtraItem } from '@/api/tyeps/request_response/commentListRes'
 import emojiList from '@/components/common/dy-input/emojiList'
+
+/** 评论内容解析后的片段，由模板渲染，不再拼接 HTML 字符串 */
+export type CommentSegment =
+  | { type: 'text'; text: string }
+  | { type: 'user'; text: string; secUid: string }
+  | { type: 'emoji'; text: string; url: string }
+
 export const getEmojiUrl = (emojiCode: string): string | null => {
   const emoji = emojiList.find((emoji) => emoji.display_name === emojiCode)
   if (
@@ -14,38 +21,58 @@ export const getEmojiUrl = (emojiCode: string): string | null => {
   }
 }
 
-export const handleCommentParser = (
+const EMOJI_SPLIT_RE = /(\[[^\[\]]+\])/g
+
+/** 把纯文本按 [表情] 切成文本片段和表情片段 */
+const pushTextWithEmoji = (segments: CommentSegment[], text: string) => {
+  if (!text) return
+  text.split(EMOJI_SPLIT_RE).forEach((part) => {
+    if (!part) return
+    const emojiUrl = part.startsWith('[') ? getEmojiUrl(part) : null
+    if (emojiUrl) {
+      segments.push({ type: 'emoji', text: part, url: emojiUrl })
+    } else {
+      segments.push({ type: 'text', text: part })
+    }
+  })
+}
+
+/**
+ * @description 解析评论文本：@用户 与 [表情] 识别为独立片段，其余为纯文本
+ * @param content 评论原文
+ * @param textExtra 接口返回的文本额外信息
+ * @returns 片段数组，交给模板渲染（文本会被 Vue 自动转义）
+ */
+export const parseComment = (
   content: string,
   textExtra?: TextExtraItem[]
-): string => {
-  let parsedContent = content
+): CommentSegment[] => {
+  const segments: CommentSegment[] = []
 
-  // 1. 根据传入的textExtra，替换content中的文本额外信息
-  if (textExtra && textExtra.length > 0) {
-    // 按 start 位置降序排列，避免替换时影响后续替换
-    textExtra.sort((a, b) => b.start - a.start)
+  // 按 start 位置升序遍历，依次切出：普通文本 -> @用户 片段
+  const extras = [...(textExtra ?? [])]
+    .filter(
+      (item) =>
+        Number.isInteger(item.start) &&
+        Number.isInteger(item.end) &&
+        item.end > item.start &&
+        item.start >= 0 &&
+        item.end <= content.length
+    )
+    .sort((a, b) => a.start - b.start)
 
-    textExtra.forEach((item) => {
-      const username = content.slice(item.start, item.end).trim()
-      const replacement = `<a href="/user/${item.sec_uid}" class="header-name-link" target="_blank"><span>${username}</span></a>`
-      parsedContent =
-        parsedContent.slice(0, item.start) +
-        replacement +
-        parsedContent.slice(item.end)
+  let cursor = 0
+  extras.forEach((item) => {
+    if (item.start < cursor) return
+    pushTextWithEmoji(segments, content.slice(cursor, item.start))
+    segments.push({
+      type: 'user',
+      text: content.slice(item.start, item.end).trim(),
+      secUid: item.sec_uid ?? ''
     })
-  }
+    cursor = item.end
+  })
+  pushTextWithEmoji(segments, content.slice(cursor))
 
-  // 2. 匹配content中的表情符号，[]替换为img标签
-  parsedContent = parsedContent.replace(
-    /\[([^\[\]]+)\]/g,
-    (match, emojiCode) => {
-      const emojiUrl = getEmojiUrl(match)
-      if (emojiUrl) {
-        return `<img class="emoji-img" src="${emojiUrl}" alt="${match}" style="margin: 0px 4px; vertical-align: text-bottom;"/>`
-      }
-      return match
-    }
-  )
-
-  return parsedContent
+  return segments
 }

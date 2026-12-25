@@ -4,6 +4,7 @@ import apis from '@/api/apis'
 import type { IFollowingUser } from '@/api/tyeps/request_response/followingListRes'
 import { VerifyBadge } from '@/components/common'
 import Loading from '@/components/common/loading.vue'
+import { highlightKeyword } from '@/utils/html'
 
 const props = defineProps<{
   connect: string
@@ -222,16 +223,9 @@ const getDisplayName = (user: IFollowingUser) => {
   return user.nickname
 }
 
-// 高亮搜索关键词
-const highlightKeyword = (text: string) => {
-  if (!searchKeyword.value || !text) return text
-  const keyword = searchKeyword.value
-  const regex = new RegExp(
-    `(${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-    'gi'
-  )
-  return text.replace(regex, '<span class="highlight">$1</span>')
-}
+// 高亮搜索关键词（文本已转义，仅保留高亮 span 标签）
+const highlightKeywordText = (text: string) =>
+  highlightKeyword(text, searchKeyword.value)
 
 // 获取抖音号
 const getDouyinId = (user: IFollowingUser) => {
@@ -440,7 +434,7 @@ watch(
                         >
                           <span
                             class="name-text"
-                            v-html="highlightKeyword(getDisplayName(user))"
+                            v-html="highlightKeywordText(getDisplayName(user))"
                           ></span>
                         </router-link>
                         <VerifyBadge :cert-info="user.account_cert_info" />
@@ -456,7 +450,7 @@ watch(
                       <span class="douyin-id-label">抖音号：</span>
                       <span
                         class="douyin-id-text"
-                        v-html="highlightKeyword(getDouyinId(user))"
+                        v-html="highlightKeywordText(getDouyinId(user))"
                       ></span>
                     </div>
                     <div class="list-info-signature" v-else-if="user.signature">
