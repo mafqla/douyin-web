@@ -2,6 +2,7 @@ import { Plugin, Sniffer, Util, type IPluginOptions } from 'xgplayer'
 import type { BitRate, ClarityOption } from '@/api/tyeps/common/video'
 import { parseClarityList } from '@/api/tyeps/common/video'
 import { playerSettingStore } from '@/stores/player-setting'
+import { buildPlaySources, findVideoId } from '@/utils/video-source'
 import './index.scss'
 
 const { POSITIONS } = Plugin
@@ -45,7 +46,8 @@ const CLARITY_PRIORITY = ['1080p', '720p', '540p']
  * 清晰度切换插件
  * 用于切换视频清晰度
  * - 使用 store 保存清晰度选择，切换视频时保持设置
- * - 支持多个备用链接，自动切换防止播放失败
+ * - 各清晰度通过 aweme/v1/play 地址的 ratio 参数取流（签名 CDN 地址在第三方页面中会被拒绝）
+ * - 播放出错后的备用地址切换由 BasePlayer 统一处理，本插件只提供当前清晰度的地址列表
  * - 智能模式：根据网络状况自动选择最佳清晰度
  */
 class ClaritySwitch extends Plugin {
@@ -55,8 +57,7 @@ class ClaritySwitch extends Plugin {
   private currentValue: string
   private clarityList: ClarityOption[]
   private store: ReturnType<typeof playerSettingStore> | null = null
-  private currentUrlIndex: number = 0
-  private maxRetries: number = 3
+  private appliedSources: string[] = [] // 当前应用的清晰度的地址列表（按优先级）
   private networkSpeed: number = 0 // 网络速度 (Mbps)
   private lastSpeedTestTime: number = 0
   private speedTestInterval: number = 30000 // 30秒测试一次
@@ -89,7 +90,6 @@ class ClaritySwitch extends Plugin {
     this.currentValue = 'auto'
     this.clarityList = []
     this.onItemClick = this.onItemClick.bind(this)
-    this.onVideoError = this.onVideoError.bind(this)
   }
 
   afterCreate() {
@@ -139,9 +139,6 @@ class ClaritySwitch extends Plugin {
 
     // 绑定选项点击事件
     this.root?.addEventListener('click', this.onItemClick)
-
-    // 监听视频错误事件，自动切换备用链接
-    this.on('error', this.onVideoError)
 
     // 只有当有 bitRates 数据时才应用清晰度设置
     // 否则等待 setBitRates 被调用时再应用
@@ -262,97 +259,15 @@ class ClaritySwitch extends Plugin {
 
     // 应用清晰度（但不改变用户的"智能"选择）
     if (clarityOption?.url) {
-      this.currentUrlIndex = 0
       this.switchClarity(clarityOption)
     }
   }
 
   /**
-   * 处理视频播放错误，自动切换备用链接
+   * 当前清晰度的播放地址列表（按优先级），供播放器出错时切换备用地址
    */
-  onVideoError() {
-    const clarityOption = this.clarityList.find(
-      (item) => item.value === this.currentValue
-    )
-
-    // 智能模式下，从当前播放的清晰度获取
-    let urls: string[] = []
-    if (this.currentValue === 'auto') {
-      // 智能模式下尝试所有清晰度的备用链接
-      for (const clarity of CLARITY_PRIORITY) {
-        const option = this.clarityList.find((item) => item.value === clarity)
-        if (option?.bitRate?.play_addr.url_list) {
-          urls = option.bitRate.play_addr.url_list
-          break
-        }
-      }
-    } else if (clarityOption?.bitRate) {
-      urls = clarityOption.bitRate.play_addr.url_list
-    }
-
-    if (urls.length === 0) return
-
-    if (
-      this.currentUrlIndex < urls.length - 1 &&
-      this.currentUrlIndex < this.maxRetries - 1
-    ) {
-      this.currentUrlIndex++
-      console.log(
-        `[ClaritySwitch] 播放失败，切换到备用链接 ${this.currentUrlIndex + 1}/${
-          urls.length
-        }`
-      )
-      this.switchToUrl(urls[this.currentUrlIndex])
-    } else {
-      console.log('[ClaritySwitch] 所有备用链接都已尝试，尝试降级清晰度')
-      this.currentUrlIndex = 0
-      // 尝试降级到更低清晰度
-      this.tryLowerClarity()
-    }
-  }
-
-  /**
-   * 尝试降级到更低清晰度
-   */
-  tryLowerClarity() {
-    const currentIndex = CLARITY_PRIORITY.indexOf(this.currentValue)
-    if (currentIndex === -1 || currentIndex >= CLARITY_PRIORITY.length - 1) {
-      console.log('[ClaritySwitch] 已是最低清晰度，无法继续降级')
-      return
-    }
-
-    for (let i = currentIndex + 1; i < CLARITY_PRIORITY.length; i++) {
-      const lowerClarity = CLARITY_PRIORITY[i]
-      const clarityOption = this.clarityList.find(
-        (item) => item.value === lowerClarity
-      )
-      if (clarityOption?.url) {
-        console.log(`[ClaritySwitch] 降级到: ${lowerClarity}`)
-        this.currentUrlIndex = 0
-        this.switchClarity(clarityOption)
-        return
-      }
-    }
-  }
-
-  /**
-   * 切换到指定 URL
-   */
-  switchToUrl(url: string) {
-    const { player } = this
-    if (!player) return
-
-    const currentTime = player.currentTime
-    const wasPlaying = !player.paused
-
-    player.src = url
-
-    player.once('loadedmetadata', () => {
-      player.currentTime = currentTime
-      if (wasPlaying) {
-        player.play().catch(() => {})
-      }
-    })
+  getSourceList(): string[] {
+    return this.appliedSources
   }
 
   /**
@@ -366,7 +281,6 @@ class ClaritySwitch extends Plugin {
 
     const clarityOption = this.clarityList.find((item) => item.value === value)
     if (clarityOption?.url) {
-      this.currentUrlIndex = 0
       this.switchClarity(clarityOption)
     }
   }
@@ -429,7 +343,6 @@ class ClaritySwitch extends Plugin {
 
     this.currentClarity = label
     this.currentValue = value
-    this.currentUrlIndex = 0
     this.updateBtnText(label)
 
     // 保存到 store
@@ -461,15 +374,20 @@ class ClaritySwitch extends Plugin {
     const { player } = this
     if (!player || !clarityOption.bitRate) return
 
-    const urls = clarityOption.bitRate.play_addr.url_list
-    if (!urls || urls.length === 0) return
-
-    const url = urls[this.currentUrlIndex] || urls[0]
+    // 使用 aweme/v1/play 地址并通过 ratio 参数指定清晰度；
+    // 拿不到 video_id 时才退回接口给出的地址
+    const playAddr = clarityOption.bitRate.play_addr
+    const videoId = findVideoId([playAddr.uri, ...(playAddr.url_list || [])])
+    const sources = videoId
+      ? buildPlaySources(videoId, clarityOption.value)
+      : playAddr.url_list || []
+    if (sources.length === 0) return
+    this.appliedSources = sources
 
     const currentTime = player.currentTime
     const wasPlaying = !player.paused
 
-    player.src = url
+    player.src = sources[0]
 
     player.once('loadedmetadata', () => {
       player.currentTime = currentTime
@@ -544,7 +462,7 @@ class ClaritySwitch extends Plugin {
       this.unbind('mouseleave', this.onLeave)
     }
     this.root?.removeEventListener('click', this.onItemClick)
-    this.off('error', this.onVideoError)
+    this.appliedSources = []
   }
 
   render() {

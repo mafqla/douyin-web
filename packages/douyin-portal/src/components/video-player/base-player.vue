@@ -175,7 +175,7 @@ const playerOptions = ref<IPlayerOptions>({
 let xgPlayer: Player | null = null
 let isDestroyed = false
 let isUpdatingFromPlayer = false // 防止音量循环更新
-let sourceIndex = 0 // 当前使用的播放地址在 sources 中的下标
+let retryCount = 0 // 连续切换备用地址的次数，用于延长重试间隔
 let isSwitchingSource = false // 正在切换备用地址，忽略期间的错误事件
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -187,18 +187,33 @@ const clearRetryTimer = () => {
 }
 
 /**
+ * 可尝试的播放地址：当前清晰度的地址优先，其次是默认清晰度的地址
+ */
+const getCandidateSources = (): string[] => {
+  const clarityPlugin = xgPlayer?.getPlugin('claritySwitch') as
+    | { getSourceList?: () => string[] }
+    | undefined
+  const claritySources = clarityPlugin?.getSourceList?.() ?? []
+  return Array.from(new Set([...claritySources, ...sources.value]))
+}
+
+/**
  * 播放出错时切换到下一个备用地址
  * 抖音播放接口有频率限制，403 多为临时限流，因此越往后等待越久再重试
  */
 const switchToNextSource = () => {
   if (isDestroyed || !xgPlayer) return
-  const nextSource = sources.value[sourceIndex + 1]
-  if (!nextSource) {
+  const candidates = getCandidateSources()
+  const currentSource = (xgPlayer as any).src as string
+  const currentIndex = candidates.indexOf(currentSource)
+  const nextSource =
+    currentIndex >= 0 ? candidates[currentIndex + 1] : candidates[0]
+  if (!nextSource || nextSource === currentSource) {
     emit('error')
     return
   }
 
-  sourceIndex += 1
+  retryCount += 1
   const lastTime = xgPlayer.currentTime || 0
   const shouldPlay = props.isPlay || !xgPlayer.paused
   isSwitchingSource = true
@@ -214,6 +229,7 @@ const switchToNextSource = () => {
       )
     }
     isSwitchingSource = false
+    retryCount = 0
     if (shouldPlay) {
       xgPlayer.play().catch(() => {})
     }
@@ -225,7 +241,7 @@ const switchToNextSource = () => {
 const handleSourceError = () => {
   if (isDestroyed || isSwitchingSource) return
   clearRetryTimer()
-  retryTimer = setTimeout(switchToNextSource, 600 * (sourceIndex + 1))
+  retryTimer = setTimeout(switchToNextSource, 600 * (retryCount + 1))
 }
 const initPlayer = () => {
   xgPlayer = new Player(playerOptions.value)
@@ -431,7 +447,7 @@ watch(
   (newSource) => {
     if (isDestroyed || !xgPlayer || !newSource) return
     clearRetryTimer()
-    sourceIndex = 0
+    retryCount = 0
     isSwitchingSource = false
     if ((xgPlayer as any).src !== newSource) {
       ;(xgPlayer as any).src = newSource
