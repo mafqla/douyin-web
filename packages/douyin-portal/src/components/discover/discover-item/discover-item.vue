@@ -15,7 +15,7 @@ const props = defineProps({
   comment: Number,
   collect: Number,
   postTime: String,
-  videoUrl: String,
+  videoUrl: [String, Array],
   itemWidth: Number,
   isLoading: Boolean
 })
@@ -58,7 +58,7 @@ setTimeout(() => {
               :img="props.img"
               :videoTime="props.videoTime"
               :like="props.like"
-              :videoUrl="props.videoUrl"
+              :videoUrl="(props.videoUrl as string | string[]) ?? ''"
               :itemWidth="props.itemWidth"
               :itemHeight="height"
             />

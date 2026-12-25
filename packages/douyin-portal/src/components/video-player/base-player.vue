@@ -23,6 +23,7 @@ import PlaybackPlugin from './plugin/playbackSetting/playbackPlugin'
 import watchLater from './plugin/watch-later/watch-later'
 
 import type { BitRate } from '@/api/tyeps/common/video'
+import { buildVideoSources } from '@/utils/video-source'
 
 interface PlayerProps {
   url: string | string[]
@@ -55,22 +56,15 @@ const uniqueId = uuidv4()
 const playerId = ref(`xgplayer-${uniqueId}`)
 const isShowSwitchControl = toRef(settingStore(), 'isShowSwitchControl')
 /**
- * 处理播放器url数组，转为{
- *  src: 'url', type: 'video/mp4'}
+ * 按优先级整理后的播放地址列表：
+ * aweme/v1/play 地址 -> 它的备用线路/域名 -> 签名 CDN 地址
+ * 播放器先使用第一个，出错后依次切换到后面的地址
  */
-
-const url = computed(() => {
-  if (Array.isArray(props.url)) {
-    return (props.url as string[]).map((item: string) => {
-      return {
-        src: item,
-        type: ''
-      }
-    })
-  } else {
-    return props.url
-  }
-})
+const sources = computed<string[]>(() =>
+  buildVideoSources(
+    Array.isArray(props.url) ? props.url : [props.url as string]
+  )
+)
 
 const isPlay = computed(() => {
   return props.isPlay
@@ -83,7 +77,7 @@ const setting = toRef(playerSetting, 'isMini')
 const playerOptions = ref<IPlayerOptions>({
   ...props.options,
   id: `xgplayer-${uniqueId}`,
-  url: url.value,
+  url: sources.value[0] ?? '',
   width: '100%',
   height: '100%',
   playsinline: true,
@@ -181,6 +175,58 @@ const playerOptions = ref<IPlayerOptions>({
 let xgPlayer: Player | null = null
 let isDestroyed = false
 let isUpdatingFromPlayer = false // 防止音量循环更新
+let sourceIndex = 0 // 当前使用的播放地址在 sources 中的下标
+let isSwitchingSource = false // 正在切换备用地址，忽略期间的错误事件
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+const clearRetryTimer = () => {
+  if (retryTimer) {
+    clearTimeout(retryTimer)
+    retryTimer = null
+  }
+}
+
+/**
+ * 播放出错时切换到下一个备用地址
+ * 抖音播放接口有频率限制，403 多为临时限流，因此越往后等待越久再重试
+ */
+const switchToNextSource = () => {
+  if (isDestroyed || !xgPlayer) return
+  const nextSource = sources.value[sourceIndex + 1]
+  if (!nextSource) {
+    emit('error')
+    return
+  }
+
+  sourceIndex += 1
+  const lastTime = xgPlayer.currentTime || 0
+  const shouldPlay = props.isPlay || !xgPlayer.paused
+  isSwitchingSource = true
+
+  // 新地址的数据加载出来后，恢复到之前的播放位置
+  const restorePlayback = () => {
+    xgPlayer?.off(Events.LOADED_DATA, restorePlayback)
+    if (isDestroyed || !xgPlayer) return
+    if (lastTime > 0) {
+      xgPlayer.currentTime = Math.min(
+        lastTime,
+        Number.isFinite(xgPlayer.duration) ? xgPlayer.duration : lastTime
+      )
+    }
+    isSwitchingSource = false
+    if (shouldPlay) {
+      xgPlayer.play().catch(() => {})
+    }
+  }
+  xgPlayer.on(Events.LOADED_DATA, restorePlayback)
+  ;(xgPlayer as any).src = nextSource
+}
+
+const handleSourceError = () => {
+  if (isDestroyed || isSwitchingSource) return
+  clearRetryTimer()
+  retryTimer = setTimeout(switchToNextSource, 600 * (sourceIndex + 1))
+}
 const initPlayer = () => {
   xgPlayer = new Player(playerOptions.value)
   // 恢复保存的静音状态
@@ -255,6 +301,8 @@ onMounted(() => {
   xgPlayer.on(Events.TIME_UPDATE, () => {
     emit('timeupdate')
   })
+  // 播放地址失效或被限流时，自动切换备用地址
+  xgPlayer.on(Events.ERROR, handleSourceError)
   xgPlayer.on(Events.VOLUME_CHANGE, () => {
     emit('volumechange')
     // 保存音量设置到 store
@@ -369,11 +417,27 @@ watch(
 
 onBeforeUnmount(() => {
   isDestroyed = true
+  clearRetryTimer()
   if (xgPlayer) {
+    xgPlayer.off(Events.ERROR, handleSourceError)
     xgPlayer.destroy()
     xgPlayer = null
   }
 })
+
+// 传入的地址变化时，从第一个地址重新开始播放
+watch(
+  () => sources.value[0],
+  (newSource) => {
+    if (isDestroyed || !xgPlayer || !newSource) return
+    clearRetryTimer()
+    sourceIndex = 0
+    isSwitchingSource = false
+    if ((xgPlayer as any).src !== newSource) {
+      ;(xgPlayer as any).src = newSource
+    }
+  }
+)
 
 //把播放器的事件导出给父组件
 const emit = defineEmits<{
