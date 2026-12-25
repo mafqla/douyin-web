@@ -48,13 +48,8 @@ export const userStore = defineStore('user', {
     }
   },
   persist: {
-    enabled: true,
-    strategies: [
-      {
-        key: 'pinia-state',
-        paths: ['userInfo'],
-        storage: localStorage
-      }
-    ]
+    key: 'pinia-state',
+    pick: ['userInfo'],
+    storage: localStorage
   }
 })

@@ -116,18 +116,26 @@ export default defineConfig(({ command, mode }) => {
             }
             return 'assets/[name]-[hash][extname]'
           },
-          // 分包策略
-          manualChunks: {
-            // Vue 核心
-            'vue-vendor': ['vue', 'vue-router', 'pinia'],
-            // Element Plus 单独打包
-            'element-plus': ['element-plus'],
-            // 工具库
-            'utils-vendor': ['axios', '@vueuse/core', 'qs'],
-            // 播放器单独打包（体积较大）
-            'xgplayer': ['xgplayer'],
-            'xgplayer-hls': ['xgplayer-hls'],
-            'xgplayer-flv': ['xgplayer-flv']
+          // 分包策略（Vite 8 基于 Rolldown，使用 codeSplitting.groups 代替 manualChunks）
+          codeSplitting: {
+            groups: [
+              // Vue 核心
+              {
+                name: 'vue-vendor',
+                test: /[\\/]node_modules[\\/](vue|vue-router|pinia)[\\/]/
+              },
+              // Element Plus 单独打包
+              { name: 'element-plus', test: /[\\/]node_modules[\\/]element-plus[\\/]/ },
+              // 工具库
+              {
+                name: 'utils-vendor',
+                test: /[\\/]node_modules[\\/](axios|@vueuse|qs)[\\/]/
+              },
+              // 播放器单独打包（体积较大）
+              { name: 'xgplayer', test: /[\\/]node_modules[\\/]xgplayer[\\/]/ },
+              { name: 'xgplayer-hls', test: /[\\/]node_modules[\\/]xgplayer-hls[\\/]/ },
+              { name: 'xgplayer-flv', test: /[\\/]node_modules[\\/]xgplayer-flv[\\/]/ }
+            ]
           }
         }
       },

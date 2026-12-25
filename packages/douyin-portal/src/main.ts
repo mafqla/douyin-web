@@ -10,14 +10,14 @@ import '@/assets/styles/main.scss'
 import { SvgIcon, Loading } from '@/components/common'
 import 'virtual:svg-icons-register'
 //pinia持久化
-import piniaPersist from 'pinia-plugin-persist'
+import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 //自定义指令
 import installDirective from '@/directives'
 
 const app = createApp(App)
 
 const pinia = createPinia()
-pinia.use(piniaPersist)
+pinia.use(piniaPluginPersistedstate)
 app.use(pinia)
 app.use(router)
 installDirective(app)
