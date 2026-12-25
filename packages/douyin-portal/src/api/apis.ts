@@ -208,10 +208,14 @@ export default {
   },
 
   /**
-   *@description 获取热搜
+   * @description 获取热搜
+   * @param params 可选，榜单参数（board_type / board_sub_type）
    */
-  getHotSearch: (): Promise<HotSearchRes> => {
-    return request.get(urls.hot_search)
+  getHotSearch: (params?: {
+    board_type?: number
+    board_sub_type?: number | string
+  }): Promise<HotSearchRes> => {
+    return request.get(urls.hot_search, { params })
   },
 
   /**

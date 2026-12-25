@@ -1,16 +1,9 @@
 <script setup lang="ts">
-import { getCategoriesList } from '@/service/discover/discover'
 import { discoverStore } from '@/stores/discover'
-import { ref, watchEffect } from 'vue'
+import { ref } from 'vue'
 
-let tagList: any = ref('')
-//获取分类列表
-
-watchEffect(async () => {
-  const data = await getCategoriesList()
-  tagList.value = data.data
-})
-// console.log(tagList.value)
+// 分类列表（原 legacy service 的 /categories/getCategoriesList 接口已移除，当前 api 层暂无对应接口）
+let tagList: any = ref([])
 const store = discoverStore()
 //点击切换分类
 const changeTag = (item: any) => {

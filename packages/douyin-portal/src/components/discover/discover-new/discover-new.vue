@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { ref, watchEffect } from 'vue'
+import { ref } from 'vue'
 import DiscoverBottom from '../discover-bottom/discover-bottom.vue'
 import newItem from './new-item.vue'
-import { getHotVideoList } from '@/service/videos/videos'
 
 // const newData = [
 //   {
@@ -67,11 +66,7 @@ import { getHotVideoList } from '@/service/videos/videos'
 //   }
 // ]
 const newData = ref([] as any)
-watchEffect(async () => {
-  const list = await getHotVideoList()
-  console.log(list)
-  newData.value = list.data
-})
+// 原 legacy service 的 /video/hotVideos 接口已移除，当前 api 层暂无对应接口
 // console.log(newData.value)
 </script>
 <template>

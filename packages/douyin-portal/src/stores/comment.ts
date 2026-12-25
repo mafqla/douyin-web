@@ -1,20 +1,20 @@
-import { getVideoCommentList } from '@/service/videos/videos'
+import apis from '@/api/apis'
+import type { IComments } from '@/api/tyeps/request_response/commentListRes'
 import { defineStore } from 'pinia'
 
 export const commentStore = defineStore('comment', {
   state: () => ({
-    comments: []
+    comments: [] as IComments[]
   }),
   actions: {
     // 获取视频评论列表
     async getVideoCommentList(vid: number) {
-      const data = await getVideoCommentList(vid)
-      // console.log(data.data)
-      this.comments = data.data
+      const res = await apis.getCommentList(String(vid), 0, 20)
+      this.comments = res.comments ?? []
       return {
-        code: Number(data.code),
-        msg: data.msg,
-        list: data.data
+        code: String(res.status_code),
+        msg: '',
+        list: this.comments
       }
     }
   }

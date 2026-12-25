@@ -13,8 +13,7 @@ import hot_top2 from '@/assets/hot/hot_top2.png'
 import hot_top3 from '@/assets/hot/hot_top3.png'
 import { useElementSize } from '@vueuse/core'
 import { discoverStore } from '@/stores/discover'
-
-import { hot, entertainment, society, challenge } from '@/service/test/hot'
+import apis from '@/api/apis'
 
 const listData = ref([]) as any
 const imgTypeToSrc: { [key: number]: string } = {
@@ -46,18 +45,17 @@ const selectItem = (index: number) => {
   selectedIndex.value = index
 }
 
-watchEffect(async () => {
-  if (selectedIndex.value === 0) {
-    listData.value = (await hot()).data.word_list
-  } else if (selectedIndex.value === 1) {
-    listData.value = (await entertainment()).data.word_list
-  } else if (selectedIndex.value === 2) {
-    listData.value = (await society()).data.word_list
-  } else if (selectedIndex.value === 3) {
-    listData.value = (await challenge()).data.word_list
-  }
+// 榜单类型：抖音热榜 / 娱乐榜 / 社会榜 / 挑战榜
+const boardParams = [
+  { board_type: 0, board_sub_type: '' },
+  { board_type: 2, board_sub_type: 2 },
+  { board_type: 2, board_sub_type: 4 },
+  { board_type: 2, board_sub_type: 'hotspot_challenge' }
+]
 
-  // console.log(listData.value)
+watchEffect(async () => {
+  const res = await apis.getHotSearch(boardParams[selectedIndex.value])
+  listData.value = res.data?.word_list ?? []
 })
 
 const el = ref(null)

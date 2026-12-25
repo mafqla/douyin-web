@@ -1,4 +1,3 @@
-import { getCategoriesVideoList } from '@/service/discover/discover'
 import { defineStore } from 'pinia'
 
 export const discoverStore = defineStore('discover', {
@@ -10,18 +9,13 @@ export const discoverStore = defineStore('discover', {
 
   actions: {
     // 获取分类视频列表
+    // 原 legacy service 的 /video/getVideosByTag 接口已移除，当前 api 层暂无对应接口
     async getCategoriesList(
-      currentPage: any,
-      pageSize: any,
-      categoriesName: any
+      _currentPage: any,
+      _pageSize: any,
+      _categoriesName: any
     ) {
-      const data = await getCategoriesVideoList(
-        currentPage,
-        pageSize,
-        categoriesName
-      )
-
-      this.categoriesList = data.data
+      this.categoriesList = []
     }
   }
   // persist: {

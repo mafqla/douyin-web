@@ -1,14 +1,44 @@
-import type { IVideoList, IVideoParams } from './../service/videos/videosType'
-import {
-  getMyFollowVideoList,
-  getMyLikeVideoList,
-  getMyVideoList,
-  getVideoById,
-  getVideoByParams,
-  getVideoScrollList
-} from '@/service/videos/videos'
-import { ElMessage } from 'element-plus'
 import { defineStore } from 'pinia'
+
+// 以下两个类型原先位于 legacy service/videos/videosType.ts，随 service 层移除后内联到此
+export interface IVideoList {
+  id: number
+  title: string
+  videosCover: string
+  description: string
+  videosTime: string
+  videosAddress: string
+  uploadTime: string
+  playCount: 0
+  likeCount: 0
+  collectCount: 0
+  dislikeCount: 0
+  commentCount: 0
+  status: 0
+
+  isTop: boolean
+  isAttention: number
+  isLike: boolean
+  isDislike: boolean
+  isCollect: boolean
+  userId: number
+  userName: string
+  userAvatar: string
+}
+
+/**
+ * 跟据参数获取视频
+ * @param showTab
+ * @param page
+ * @param size
+ * @param userId
+ */
+export interface IVideoParams {
+  showTab: string
+  page: number
+  size: number
+  userId?: number
+}
 
 interface IEmpty {
   post: boolean
@@ -53,68 +83,7 @@ export const videoStore = defineStore('videos', {
     postCount: 0,
     likeCount: 0,
     collectCount: 0
-  }),
-  actions: {
-    // 根据参数获取视频
-    async getVideoDataByParams(params: IVideoParams) {
-      try {
-        const res = await getVideoByParams(params)
-        const userVideos = res.data
-
-        this.isEmpty = {
-          post: params.showTab === 'post' && res.code === '404',
-          like: params.showTab === 'like' && res.code === '404',
-          collect:
-            params.showTab === 'favorite_collection' && res.code === '404',
-          record: params.showTab === 'record' && res.code === '404'
-        }
-
-        this.loading = false
-        this.postCount = userVideos.publishCount
-        this.likeCount = userVideos.likeCount
-        this.collectCount = userVideos.collectCount
-
-        this.bottomLoading = false
-
-        return userVideos.videosList
-      } catch (error) {
-        console.log(error)
-        // ElMessage({
-        //   message: error as string,
-        //   type: 'error'
-        // })
-      }
-    },
-    async getVideos(cursor: number, size: number) {
-      const data = await getVideoScrollList(cursor, size)
-      // 返回状态码和消息
-      this.videos = data.data
-      return {
-        code: Number(data.code),
-        msg: data.msg,
-        list: data.data
-      }
-    },
-
-    //我关注人的视频
-    async getMyFollowVideoListI() {
-      const data = await getMyFollowVideoList()
-      this.videos = data.data
-    },
-    //我喜欢的视频
-    async getMyLikeVideoList() {
-      const data = await getMyLikeVideoList()
-      return data.data
-    },
-    // 我的视频
-    async getMyVideoList() {
-      const data = await getMyVideoList()
-      return data.data
-    },
-    //根据id获取视频
-    async getVideoById(videoId: number) {
-      const data = await getVideoById(videoId)
-      return data.data
-    }
-  }
+  })
+  // 原基于 legacy service 层的视频接口（/video/self、/video/getVideosByCursor 等）已移除，
+  // 当前 api 层暂无对应接口，相关 action 已删除；state 保留供 $reset() 使用
 })
