@@ -24,6 +24,17 @@ import watchLater from './plugin/watch-later/watch-later'
 
 import type { BitRate } from '@/api/tyeps/common/video'
 import { buildVideoSources } from '@/utils/video-source'
+import { Toast } from '@/components/ui/toast'
+import {
+  registerActivePlayer,
+  unregisterActivePlayer,
+  type ActivePlayerController
+} from '@/utils/active-player'
+import {
+  isCssFullscreen,
+  applyCssFullscreenLayout,
+  applyFullscreenLayout
+} from '@/utils/css-fullscreen'
 
 interface PlayerProps {
   url: string | string[]
@@ -74,6 +85,8 @@ const loop = computed(() => {
 })
 const playerSetting = playerSettingStore()
 const setting = toRef(playerSetting, 'isMini')
+// 滑块容器（推荐流 / 弹窗播放器才有；注意 setup 阶段 DOM 可能还没挂载，需在事件触发时再查询）
+const getSlideList = () => document.getElementById('slidelist')
 const playerOptions = ref<IPlayerOptions>({
   ...props.options,
   id: `xgplayer-${uniqueId}`,
@@ -263,37 +276,102 @@ defineExpose({
   pause
 })
 
+/**
+ * 当前播放器控制器：供全局快捷键（空格暂停、Y 网页内全屏、H 全屏、
+ * ←→ 快进快退、Shift± 音量、L 稍后再看）操作正在播放的视频
+ */
+const activeToken = {}
+const activePlayerController: ActivePlayerController = {
+  togglePlay: () => {
+    if (!xgPlayer || isDestroyed) return
+    if (xgPlayer.paused) {
+      xgPlayer.play().catch(() => {})
+    } else {
+      xgPlayer.pause()
+    }
+  },
+  seekBy: (seconds: number) => {
+    if (!xgPlayer || isDestroyed) return
+    const duration = Number.isFinite(xgPlayer.duration) ? xgPlayer.duration : 0
+    const target = Math.max(0, xgPlayer.currentTime + seconds)
+    xgPlayer.currentTime = duration > 0 ? Math.min(target, duration) : target
+  },
+  adjustVolume: (delta: number) => {
+    if (!xgPlayer || isDestroyed) return
+    if (xgPlayer.muted && delta > 0) {
+      xgPlayer.muted = false
+    }
+    const next = Math.max(0, Math.min(1, xgPlayer.volume + delta))
+    xgPlayer.volume = next
+    playerSetting.setVolume(next)
+  },
+  toggleCssFullscreen: () => {
+    if (!xgPlayer || isDestroyed) return
+    const player = xgPlayer as any
+    if (player.isCssfullScreen) {
+      player.exitCssFullscreen()
+    } else {
+      player.getCssFullscreen()
+    }
+  },
+  toggleFullscreen: () => {
+    if (!xgPlayer || isDestroyed) return
+    const player = xgPlayer as any
+    if (player.isFullscreen) {
+      player.exitFullscreen()
+    } else {
+      Promise.resolve(player.getFullscreen()).catch(() => {})
+    }
+  },
+  exitFullscreen: () => {
+    if (!xgPlayer || isDestroyed) return false
+    const player = xgPlayer as any
+    if (player.isCssfullScreen) {
+      player.exitCssFullscreen()
+      return true
+    }
+    if (player.isFullscreen) {
+      player.exitFullscreen()
+      return true
+    }
+    return false
+  },
+  triggerWatchLater: () => {
+    if (!xgPlayer || isDestroyed) return
+    const plugin = xgPlayer.getPlugin('watchLater') as any
+    plugin?.onClick?.()
+  }
+}
+
 onMounted(() => {
   initPlayer()
   if (!xgPlayer) return
+  // 当前视频激活时注册为"当前播放器"，供全局快捷键操作
+  if (props.isPlay) {
+    registerActivePlayer(activeToken, activePlayerController)
+    // 挂载时如果正处于网页内全屏，同样继承该状态
+    if (getSlideList() && isCssFullscreen.value) {
+      ;(xgPlayer as any).getCssFullscreen()
+    }
+  }
+  // 稍后再看插件（点击按钮或 L 快捷键）触发的提示文案
+  ;(xgPlayer as any).on('watch-later', (text: string) => {
+    if (text) Toast.info(text)
+  })
   //@ts-ignore
-  xgPlayer.on(Events.CSS_FULLSCREEN_CHANGE, (isCssFullscreen: any) => {
-    const carousel = document.getElementsByClassName('carousel') as any
-    const main = document.getElementById('slidelist')
-    if (isCssFullscreen && carousel) {
-      carousel[0].style.height = '100%'
-      carousel[0].style.top = '0'
-      carousel[0].style.padding = '0'
-      main?.classList.add('isCssFullscreen')
-    } else {
-      carousel[0].style.height = 'calc(100% - 24px)'
-      carousel[0].style.top = 'calc(0% + 12px)'
-      carousel[0].style.padding = '0 60px 0 30px '
-      main?.classList.remove('isCssFullscreen')
+  xgPlayer.on(Events.CSS_FULLSCREEN_CHANGE, (isCssFs: boolean) => {
+    // 只有滑块容器里的当前激活播放器才同步全局网页内全屏状态，
+    // 切换视频时旧播放器退出的事件不影响全局状态（由新激活的播放器继承）；
+    // 详情页等单播放器没有滑块容器，不参与全局同步
+    if (!props.isPlay || !getSlideList()) return
+    isCssFullscreen.value = isCssFs
+    if (isCssFs) {
+      // 新激活的播放器进入网页内全屏时重新应用一次页面布局（幂等）
+      applyCssFullscreenLayout(true)
     }
   })
   xgPlayer.on(Events.FULLSCREEN_CHANGE, (isFullscreen: any) => {
-    const carousel = document.getElementsByClassName('carousel') as any
-    console.log(isFullscreen)
-    if (isFullscreen) {
-      carousel[0].style.height = '100%'
-      carousel[0].style.top = '0'
-      carousel[0].style.padding = '0'
-    } else {
-      carousel[0].style.height = 'calc(100% - 24px)'
-      carousel[0].style.top = 'calc(0% + 12px)'
-      carousel[0].style.padding = '0 60px 0 30px '
-    }
+    applyFullscreenLayout(Boolean(isFullscreen))
   })
 
   xgPlayer.on(Events.MINI_STATE_CHANGE, (isMini: any) => {
@@ -342,10 +420,26 @@ watch(
   () => props.isPlay,
   (newVal) => {
     if (isDestroyed || !xgPlayer) return
+    const player = xgPlayer as any
     if (newVal) {
+      registerActivePlayer(activeToken, activePlayerController)
       xgPlayer.play()
+      // 切换视频时继承全局的网页内全屏状态（保持在网页内全屏里上下滑动）
+      if (getSlideList() && isCssFullscreen.value && !player.isCssfullScreen) {
+        player.getCssFullscreen()
+      }
     } else {
+      unregisterActivePlayer(activeToken)
       xgPlayer.pause()
+      // 离开当前视频时退出本播放器的网页内全屏；
+      // 全局状态不改，由新激活的播放器继承
+      if (getSlideList() && player.isCssfullScreen) {
+        player.exitCssFullscreen()
+        // 旧播放器退出时会清掉共享的父容器全屏 class，全局仍是网页全屏则补回
+        if (isCssFullscreen.value) {
+          applyCssFullscreenLayout(true)
+        }
+      }
     }
   }
 )
@@ -432,8 +526,13 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  // 销毁前如果当前播放器还在网页内全屏，先退出，避免把全局/页面状态带残留
+  if (xgPlayer && (xgPlayer as any).isCssfullScreen) {
+    ;(xgPlayer as any).exitCssFullscreen()
+  }
   isDestroyed = true
   clearRetryTimer()
+  unregisterActivePlayer(activeToken)
   if (xgPlayer) {
     xgPlayer.off(Events.ERROR, handleSourceError)
     xgPlayer.destroy()
@@ -530,6 +629,13 @@ xg-start-inner {
 
 .xgplayer-is-cssfullscreen {
   position: fixed !important;
+}
+
+// 推荐流的滑块 .carousel-inner 带 transform（切换视频时 translateY 平移），
+// position: fixed 会相对该 transform 祖先定位，切到下一个视频后播放器会跑到视口外。
+// 滑块里的网页内全屏改为相对 .carousel-item 绝对定位铺满（外层 #slidelist 已经 fixed 铺满视口）
+.carousel .xgplayer.xgplayer-is-cssfullscreen {
+  position: absolute !important;
 }
 
 .xgplayer {

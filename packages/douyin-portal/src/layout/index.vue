@@ -2,6 +2,7 @@
 import { ref, watchEffect, onMounted, onBeforeUnmount } from 'vue'
 import AsideBar from '@/layout/AsideBar.vue'
 import HeaderNav from '@/layout/HeaderNav.vue'
+import ShortcutKeysDialog from '@/components/common/shortcut-keys-dialog.vue'
 import { useRouter } from 'vue-router'
 import { userStore } from '@/stores/user'
 // 设置背景颜色
@@ -83,6 +84,7 @@ watchEffect(() => {
         <!-- </keep-alive> -->
       </router-view>
     </div>
+    <shortcut-keys-dialog />
   </div>
 </template>
 

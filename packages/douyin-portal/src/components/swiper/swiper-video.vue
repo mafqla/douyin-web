@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('pointerup', handlePointerUp)
 })
 
-useKeyboardNavigation()
+useKeyboardNavigation({ isModal: () => props.isModal })
 </script>
 <template>
   <div

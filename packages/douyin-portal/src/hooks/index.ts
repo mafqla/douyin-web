@@ -1,4 +1,5 @@
 export * from './useCount'
 export * from './useKeyboardNavigation'
+export * from './useShortcutPanel'
 export * from './useScroll'
 export * from './useGridScrollToItem'

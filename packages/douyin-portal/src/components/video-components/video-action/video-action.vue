@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, watchEffect } from 'vue'
+import { computed, ref, watchEffect } from 'vue'
 import { useCount } from '@/hooks/useCount'
+import { useShortcutPanel } from '@/hooks/useShortcutPanel'
+import { useVideoInteractionStore } from '@/stores/video-interaction'
+import { Toast } from '@/components/ui/toast'
 import SwiperControlModal from '@/components/swiper/swiper-control-modal.vue'
 import MoreActionBox from './more-action-box.vue'
 import SharePanel from './share-panel.vue'
@@ -56,60 +59,72 @@ const props = defineProps({
   }
 })
 
-const digg_count = ref(props.digg_count)
-const liked = ref(props.user_digged)
-// const addDianzan = async () => {
-//   try {
-//     await applaud(props.id as number)
-//     liked.value = !liked.value
-//     if (liked.value) {
-//       dianzan.value++
-//     } else {
-//       dianzan.value--
-//     }
-//   } catch (e) {
-//     console.log(e)
-//   }
-// }
-// watchEffect(() => {
-//   console.log(liked.value, dianzan.value)
-// })
-const collect_count = ref(props.collect_count) as any
-const isCollect = ref(props.collect_stat) as any
+const interactionStore = useVideoInteractionStore()
+const { openShortcutPanel } = useShortcutPanel()
 
-// console.log(isCollect.value)
-// const addShoucang = async () => {
-//   try {
-//     await collection({ video_id: props.id as number })
-//     isCollect.value = !isCollect.value
-//     if (isCollect.value) {
-//       collect_count.value++
-//     } else {
-//       collect_count.value--
-//     }
-//   } catch (e) { }
-// }
+// 以下互动状态优先取本地切换后的状态（写接口暂未接入），没有本地记录时用接口返回的数据
+const liked = computed(() =>
+  interactionStore.isLiked(props.aweme_id, props.user_digged)
+)
+const digg_count = computed(() =>
+  interactionStore.getDiggCount(props.aweme_id, props.digg_count ?? 0)
+)
+
+const collect_count = computed(() =>
+  interactionStore.getCollectCount(props.aweme_id, props.collect_count ?? 0)
+)
+const isCollect = computed(() =>
+  interactionStore.isCollected(props.aweme_id, props.collect_stat)
+)
 
 //默认456，如果是关注，就是520
 const width = ref(456)
 const maXWidth = ref('unset')
-//是否关注
-const isAttent = ref(props.follow_status)
-
-// console.log(isAttention.value)
-//关注
-const handleAttention = async () => {
-  //调用接口
-  try {
-    // await attention(props.user_id)
-    // if (isAttent.value === 1 || isAttent.value === 3) {
-    //   isAttent.value = 2
-    // } else {
-    //   isAttent.value = 1
-    // }
-  } catch (e) {
-    console.log(e)
+//是否关注：0 未关注，其余为已关注（沿用接口 follow_status 的值）
+const isAttent = computed(() => {
+  if (!interactionStore.isFollowed(props.user_id, props.follow_status)) {
+    return 0
   }
+  return props.follow_status || 1
+})
+
+// 点赞弹跳动画（每次点击重播，支持连点）
+const likeAnimating = ref(false)
+let likePopTimer: ReturnType<typeof setTimeout> | null = null
+const playLikeAnimation = () => {
+  if (likePopTimer) {
+    clearTimeout(likePopTimer)
+    likePopTimer = null
+  }
+  likeAnimating.value = false
+  requestAnimationFrame(() => {
+    likeAnimating.value = true
+    likePopTimer = setTimeout(() => {
+      likeAnimating.value = false
+      likePopTimer = null
+    }, 650)
+  })
+}
+
+// 点赞/取消点赞（接口暂未接入，仅在前端切换状态与数量）
+const handleLike = () => {
+  if (!props.aweme_id) return
+  interactionStore.toggleLike(
+    props.aweme_id,
+    props.user_digged ?? 0,
+    props.digg_count ?? 0
+  )
+  playLikeAnimation()
+}
+
+// 关注/取消关注（接口暂未接入，仅在前端切换状态）
+const handleAttention = () => {
+  if (!props.user_id) return
+  const followed = interactionStore.toggleFollow(
+    props.user_id,
+    props.follow_status ?? 0
+  )
+  Toast.success(followed ? '已关注' : '已取消关注')
 }
 
 watchEffect(() => {
@@ -166,15 +181,28 @@ const handleDialogOpen = (isOpen: boolean) => {
 // 仅收藏视频
 const handleCollectOnly = () => {
   showCollectionPanel.value = false
-  // TODO: 调用仅收藏视频的接口
-  console.log('仅收藏视频')
+  if (!props.aweme_id) return
+  // 接口暂未接入，仅在前端标记为已收藏
+  interactionStore.toggleCollect(
+    props.aweme_id,
+    props.collect_stat ?? 0,
+    props.collect_count ?? 0
+  )
 }
 
 // 收藏夹选择确认
 const handleFolderConfirm = (folderIds: string[]) => {
   showCollectionPanel.value = false
   console.log('收藏至收藏夹:', folderIds)
-  // TODO: 调用收藏至收藏夹的接口
+  if (!props.aweme_id) return
+  // 接口暂未接入：收藏进任意收藏夹即在前端标记为已收藏
+  if (!interactionStore.isCollected(props.aweme_id, props.collect_stat)) {
+    interactionStore.toggleCollect(
+      props.aweme_id,
+      props.collect_stat ?? 0,
+      props.collect_count ?? 0
+    )
+  }
 }
 
 // 搜索框是否有焦点
@@ -246,6 +274,10 @@ onMounted(() => {
 onUnmounted(() => {
   // 组件卸载时停止监听
   resizeObserver.disconnect()
+  if (likePopTimer) {
+    clearTimeout(likePopTimer)
+    likePopTimer = null
+  }
 })
 </script>
 
@@ -274,6 +306,7 @@ onUnmounted(() => {
       </div>
       <div
         class="video-action-item"
+        @click="handleLike"
         @mouseenter="showLikeBox = true"
         @mouseleave="showLikeBox = false"
       >
@@ -295,7 +328,9 @@ onUnmounted(() => {
             点赞<span class="like-box-text">Z</span>
           </div>
         </div>
-        <svg-icon class="icon" :class="{ liked: liked }" icon="dianzan" />
+        <span class="like-icon-wrap" :class="{ 'is-pop': likeAnimating }">
+          <svg-icon class="icon" :class="{ liked: liked }" icon="dianzan" />
+        </span>
         <span class="num">{{ useCount(digg_count ?? 0) }}</span>
       </div>
       <div
@@ -395,6 +430,7 @@ onUnmounted(() => {
           :aweme-id="props.aweme_id"
           :user-id="props.user_id"
           @cancel-follow="handleAttention"
+          @shortcut-list="openShortcutPanel"
         />
       </div>
     </div>
@@ -513,6 +549,93 @@ onUnmounted(() => {
     .icon-collect.collect {
       color: rgb(255, 184, 2) !important;
     }
+
+    > .icon,
+    > .icon-collect,
+    .like-icon-wrap > .icon {
+      // 钟摆式左右摆动：支点稍微靠下，摆动弧线更自然
+      transform-origin: 50% 65%;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    // 抖音网页版：鼠标触碰操作栏按钮时图标左右曲线摆动（阻尼钟摆），数字保持不动
+    &:hover {
+      > .icon,
+      > .icon-collect,
+      .like-icon-wrap > .icon {
+        transform-origin: 50% 65%;
+        animation: video-action-icon-swing 0.6s ease-in-out;
+      }
+    }
+
+    // 点赞时红心弹跳动画（外层容器做 pop，避免和 hover 抖动冲突）
+    .like-icon-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+
+      &.is-pop {
+        animation: video-action-like-pop 0.6s cubic-bezier(0.34, 0.69, 0.1, 1);
+      }
+    }
+  }
+}
+
+// 左右曲线摆动：从 0 开始向左、向右交替摆幅递减（阻尼钟摆）
+@keyframes video-action-icon-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+
+  15% {
+    transform: rotate(-18deg);
+  }
+
+  30% {
+    transform: rotate(15deg);
+  }
+
+  45% {
+    transform: rotate(-11deg);
+  }
+
+  60% {
+    transform: rotate(8deg);
+  }
+
+  75% {
+    transform: rotate(-4.5deg);
+  }
+
+  88% {
+    transform: rotate(2deg);
+  }
+
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes video-action-like-pop {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+
+  25% {
+    transform: scale(1.4) rotate(-12deg);
+  }
+
+  50% {
+    transform: scale(0.86) rotate(8deg);
+  }
+
+  75% {
+    transform: scale(1.15) rotate(-4deg);
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
   }
 }
 

@@ -90,9 +90,8 @@ const handlePhoneContinue = () => {
   emit('phoneContinue')
 }
 
-// 处理取消关注
+// 处理取消关注（提示统一由父组件处理）
 const handleCancelFollow = () => {
-  Toast.success('已取消关注')
   emit('cancelFollow')
 }
 
@@ -102,9 +101,8 @@ const handleReport = () => {
   emit('report')
 }
 
-// 处理快捷键列表
+// 处理快捷键列表：打开完整的快捷键面板
 const handleShortcutList = () => {
-  Toast.info('空格-暂停/播放, ↑↓-切换视频, M-静音')
   emit('shortcutList')
 }
 

@@ -115,6 +115,7 @@ declare module 'vue' {
     SelectFolderDialog: typeof import('./src/components/user/user-collection/collection-video/select-folder-dialog.vue')['default']
     SharePanel: typeof import('./src/components/video-components/video-action/share-panel.vue')['default']
     ShortcutKeys: typeof import('./src/components/common/shortcut-keys.vue')['default']
+    ShortcutKeysDialog: typeof import('./src/components/common/shortcut-keys-dialog.vue')['default']
     SidebarFolderPlaylist: typeof import('./src/components/video-components/video-sidebar/sidebar-folder-playlist.vue')['default']
     SidebarMixPlaylist: typeof import('./src/components/video-components/video-sidebar/sidebar-mix-playlist.vue')['default']
     SidebarRelatedVideo: typeof import('./src/components/video-components/video-sidebar/sidebar-related-video.vue')['default']
