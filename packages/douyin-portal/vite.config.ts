@@ -41,7 +41,24 @@ export default defineConfig(({ command, mode }) => {
       ElementPlus(),
       AutoImport({
         // 自动导入 Vue 相关函数，如：ref, reactive, toRef 等
-        imports: ['vue', 'vue-router', 'pinia', '@vueuse/core'],
+        imports: [
+          'vue',
+          'vue-router',
+          'pinia',
+          // @vueuse/core 10 的导出清单包含 toRef，与 vue 预设重名会导致构建报错，
+          // 这里只注册项目实际用到的函数（现有代码均为显式 import，不依赖自动导入）
+          {
+            '@vueuse/core': [
+              'useDebounceFn',
+              'useThrottleFn',
+              'useIntersectionObserver',
+              'useElementSize',
+              'useTitle',
+              'useScroll',
+              'useInfiniteScroll'
+            ]
+          }
+        ],
         dirs: ['src'],
         resolvers: [ElementPlusResolver()],
         eslintrc: {
