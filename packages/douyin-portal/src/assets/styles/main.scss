@@ -1,6 +1,6 @@
-@import 'mixin.scss';
-@import 'variables.scss';
-@import 'theme.scss';
+@use 'mixin.scss' as *;
+@use 'variables.scss' as *;
+@use 'theme.scss';
 
 * {
   margin: 0;
