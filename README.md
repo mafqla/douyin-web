@@ -1,304 +1,347 @@
-# 抖音全栈项目
+# 抖音全栈项目（douyin-web）
 
-这是一个模仿抖音的全栈项目，采用 monorepo 架构，使用 pnpm 工作空间管理。项目包含三个主要子应用：用户端、创作者平台和管理后台。当前这三个项目的进度分别为：
-- 用户端：50% （完成大部分前端页面的ui和实现部分功能调用抖音接口）
-- 创作者平台：10% （只完成少部分ui和功能，暂未对接后端）
-- 管理后台：10% （只完成少部分ui和功能， 暂未对接后端）
+一个以抖音网页版为参考的全栈项目，采用 pnpm monorepo 管理。仓库包含用户端 `douyin-portal`、创作者平台 `douyin-creator`、管理后台 `douyin-admin` 与接口文档站 `api-docs`，后端接口由独立的 [douyin-api](https://github.com/mafqla/douyin-api) 仓库提供。
 
+目前项目重点是 **`douyin-portal` 用户端**：基于 Vue 3 + TypeScript + Vite 实现桌面端抖音网页版的主要页面、视频播放、评论表情、消息通知、个人中心与深浅色主题，并持续对齐抖音网页版的结构和交互。
 
+## 仓库组成
+
+| 子包 | 说明 | 技术栈 |
+| --- | --- | --- |
+| `packages/douyin-portal` | 用户端 Web（重点维护） | Vue 3、TypeScript、Vite、Pinia、Vue Router、Element Plus、xgplayer |
+| `packages/douyin-creator` | 创作者平台（早期阶段） | React 18、TypeScript、Vite、Semi UI、React Router、zustand |
+| `packages/douyin-admin` | 管理后台（早期阶段） | React 18、TypeScript、Vite、Arco Design、React Router、Redux |
+| `packages/api-docs` | 接口文档站 | Vite 文档站，汇总后端接口说明 |
+
+后端项目：[mafqla/douyin-api](https://github.com/mafqla/douyin-api)，默认运行在 `http://localhost:3010`。
 
 ## 项目结构
 
-```
+```text
 douyin/
 ├── packages/
-│   ├── douyin-portal/   
-│   ├── douyin-creator/  
-│   └── douyin-admin/    
+│   ├── douyin-portal/       # 用户端 Vue 3 应用
+│   │   ├── src/
+│   │   │   ├── api/         # 接口封装、URL 列表、请求/响应类型
+│   │   │   ├── assets/      # 样式、图标、静态资源
+│   │   │   ├── components/  # 通用组件、业务组件、播放器插件
+│   │   │   ├── composables/ # 组合式逻辑
+│   │   │   ├── directives/  # 自定义指令
+│   │   │   ├── hooks/       # 主题、滚动、快捷键等 hooks
+│   │   │   ├── layout/      # 侧边栏、顶部导航、页面布局
+│   │   │   ├── router/      # 路由配置
+│   │   │   ├── stores/      # Pinia 状态
+│   │   │   ├── utils/       # 评论解析、缓存、视频源等工具
+│   │   │   └── views/       # 页面视图
+│   │   ├── public/
+│   │   ├── vite.config.ts
+│   │   └── package.json
+│   ├── douyin-creator/      # 创作者平台
+│   ├── douyin-admin/        # 管理后台
+│   └── api-docs/            # 接口文档
+├── docs/images/             # 项目截图
+├── package.json             # 根脚本
+└── pnpm-workspace.yaml
 ```
 
-## 技术栈
+---
 
-### 用户端 (douyin-portal)
+# douyin-portal 详解
 
-- Vue 3
-- TypeScript
-- Vite
-- Pinia 状态管理
-- Element Plus UI
-- Vue Router
-- xgplayer 视频播放器
+## 定位
 
-### 创作者平台 (douyin-creator)
+`douyin-portal` 是一个桌面端抖音网页版复刻项目，目标是尽量贴近抖音网页版的页面结构、视觉样式与交互方式，同时作为 Vue 3 工程实践项目。它不是简单的静态页面集合，而是包含真实接口请求、登录态管理、视频播放器、评论与表情、私信、通知、个人中心等完整业务模块的前端应用。
 
-- React 18
-- TypeScript
-- Vite
-- Semi UI (字节跳动的 UI 库)
-- React Router
-- zustand 状态管理
-- 数据可视化：@antv/g2, bizcharts
-- 图像处理：fabric.js, react-image-crop
+## 页面路由
 
-### 管理后台 (douyin-admin)
+| 路由 | 页面 | 说明 |
+| --- | --- | --- |
+| `/` | 推荐 | 推荐视频流 |
+| `/discover` | 精选 | 精选页、频道分类与瀑布流内容 |
+| `/ai` | AI 抖音 | 复用推荐流 |
+| `/follow` | 关注 | 关注作者动态与直播 |
+| `/friend` | 朋友 | 朋友动态 |
+| `/user/self` | 我的 | 个人主页、作品、喜欢、收藏、历史、稍后再看 |
+| `/live` | 直播 | 直播列表与预览 |
+| `/vs` | 放映厅 | 影视/剧场内容 |
+| `/drama` | 短剧 | 短剧内容 |
+| `/hot` | 热点 | 热榜与热点视频 |
+| `/channel/:channelId` | 频道 | 娱乐、知识、二次元、游戏、美食、体育、时尚、音乐 |
+| `/video/:id` | 视频详情 | 单视频播放页、评论、相关推荐 |
+| `/note/:id` | 图文详情 | 图文作品详情 |
+| `/search/:keyword` | 搜索结果 | 综合搜索、视频、用户、话题等结果 |
+| `/user/:id` | 用户主页 | 其他用户主页 |
 
-- React 18
-- TypeScript
-- Vite
-- Arco Design UI (字节跳动的企业级设计系统)
-- React Router
-- Redux 状态管理
-- bizcharts 数据可视化
+未匹配路由会进入 `src/views/404.vue`。
 
-## 主要功能
+## 核心功能
 
-### 用户端功能 (douyin-portal)
+### 1. 布局与导航
 
-1. 视频功能
+- 左侧侧边栏 `layout/AsideBar.vue`：主菜单、分组、计数与折叠交互。
+- 顶部导航 `layout/HeaderNav.vue`：搜索框、快捷入口、消息/通知入口、用户头像与登录入口。
+- 页面滚动时顶栏自动变化背景/显示状态，并对用户页、搜索页、视频页做布局适配。
+- 全局快捷键与快捷键说明弹窗（`shortcut-keys`、`shortcut-keys-dialog`）。
+- 支持亮色/暗色主题，主题状态保存在 `localStorage`，通过 `html[dark="true"]` 切换样式变量。
 
-   - 基于 xgplayer 的视频播放器，支持多种播放模式（基础播放、迷你播放、模态框播放、滑动播放）
-   - 视频操作栏（点赞、评论、分享）
-   - 视频信息展示
-   - 视频列表和侧边栏推荐
-   - 视频进度条控制
+### 2. 视频播放
 
-2. 用户系统
+播放器基于 `xgplayer` 封装，位于 `src/components/video-player/`：
 
-   - 多种登录方式（二维码、验证码、密码）
-   - 用户主页（作品、点赞、收藏）
-   - 用户关注和粉丝管理
-   - 个人中心设置
+- `base-player.vue`：基础播放器容器。
+- `swiper-player.vue`：推荐流上下切换播放。
+- `mini-player.vue`：迷你小窗播放。
+- `live-preview-player.vue`：直播预览播放。
+- `ImageGalleryPlyer.vue`：图文轮播播放。
 
-3. 社交互动
+自定义插件包括：
 
-   - 评论系统（支持表情、@用户）
-   - 私信系统
-   - 消息通知
-   - 用户关注
+- 清晰度切换 `clarity-switch`
+- 倍速与播放设置 `playbackSetting`
+- 自动连播 `automatic-continuous`
+- 清屏/沉浸模式 `immersive-switch`
+- 迷你窗口 `miniWin`
+- 直播刷新 `live-refresh`
+- 稍后再看 `watch-later`
 
-4. 发现页
+播放设置（音量、静音、清晰度、倍速、自动连播、沉浸模式）由 `stores/player-setting.ts` 管理并持久化到本地存储。
 
-   - 分类浏览
-   - 热门推荐
-   - 最新内容
-   - 个性化推荐
+### 3. 视频信息与互动
 
-5. 搜索系统
+`src/components/video-components/` 提供视频详情相关组件：
 
-   - 搜索建议
-   - 搜索结果展示
-   - 热门搜索
+- 视频操作栏：点赞、评论、收藏、分享等入口。
+- 评论面板：评论列表、回复、展开更多、评论标签、@ 用户。
+- 评论输入框：支持普通表情、GIF/贴纸、收藏/喜爱表情与表情搜索；评论表情面板按抖音网页版结构实现。
+- 视频信息：作者、文案、话题、合集、共创作者、相关视频。
+- 右侧视频列表/合集/相关推荐侧栏。
 
+> 说明：部分写操作（点赞、收藏、关注等）目前以前端交互为主，是否真正写入账号数据取决于后端接口和当前登录态。
 
-6. 接口调用
-   - 请参考项目 https://github.com/mafqla/douyin-api
+### 4. 推荐、精选与频道
 
-### 创作者平台功能 (douyin-creator)
+- 推荐页视频流与自动切换播放。
+- 精选页频道标签、分类导航、推荐卡片与虚拟瀑布流（`virtual-waterfall`）。
+- 热点、直播、放映厅、短剧及娱乐/知识/二次元/游戏/美食/体育/时尚/音乐频道页面。
+- 支持视频流分页加载、骨架屏（`dy-skeleton`）与下拉到底部提示。
 
-1. 内容创作与管理
+### 5. 搜索
 
-   - 视频上传和发布系统
-   - 内容编辑器（支持图像裁剪、编辑）
-   - 合集管理和创建
-   - 原创保护设置
-   - 素材库管理
+- 顶部搜索框：搜索历史、热搜榜、搜索建议。
+- 搜索结果页：综合结果、视频结果、用户结果、话题/挑战。
+- 搜索建议与热搜接口封装在 `api/apis.ts` 和 `api/urls.ts`。
 
-2. 数据分析与可视化
+### 6. 用户与个人中心
 
-   - 多种数据图表展示（面积图、折线图、饼图、柱状图）
-   - 粉丝数据分析和画像
-   - 视频表现数据
-   - 互动数据统计（评论、点赞、分享）
-   - 数据周报生成
+- 登录方式：扫码登录、短信验证码登录、密码登录（`components/auth/login/`）。
+- 个人主页 `views/my/index.vue`：
+  - 作品、合集、私密作品
+  - 喜欢
+  - 收藏（收藏夹、视频、合集、音乐）
+  - 观看记录（视频、直播、放映厅）
+  - 稍后再看
+- 批量管理：作品、喜欢、收藏、稍后再看支持批量操作栏。
+- 编辑资料弹窗 `user-modal.vue`。
+- 关注/粉丝列表、访客记录、用户页搜索。
+- 其他用户主页 `views/user/index.vue`。
 
-3. 直播管理
+### 7. 消息与通知
 
-   - 直播数据概览
-   - 直播回放管理
-   - 直播互动分析
-   - 直播收益统计
+顶部导航右侧的消息入口对齐抖音网页版交互：
 
-4. 收益管理
+- 点击打开消息面板，面板在视频区域右侧展开，而不是旧版的简单触点/浮层。
+- 会话列表、会话搜索、历史消息加载、发送消息、发起群聊、选择联系人。
+- 消息输入框内置消息表情面板（表情、常用、喜爱、GIF 分类）。
+- 互动消息通知面板：全部消息、粉丝、@我的、评论、赞、弹幕等分组，支持未读数汇总、重新加载和通知条目操作。
+- 未读数请求做了防重复轮询/去抖处理，避免页面反复调用 `/aweme/v1/web/notice/count/`。
 
-   - 收益概览和趋势
-   - 收益来源分析
-   - 结算记录
-   - 收益提现
+相关代码：
 
-5. 创作辅助工具
-   - 市场趋势分析
-   - 创作指导和建议
-   - 热门话题推荐
-   - 创作规范指南
+- `src/components/header/message-box/`
+- `src/components/header/notification-box/`
+- `src/components/common/dy-input/message-emoji-box.vue`
+- `src/stores/notice.ts`
 
-### 管理后台功能 (douyin-admin)
+### 8. 评论与表情
 
-1. 系统管理
+- 评论输入框 `components/common/dy-input/index.vue` 支持表情选择、@ 用户、发送。
+- 评论表情面板 `emoji-box.vue`：按抖音网页版评论区样式实现，支持默认表情、GIF/热门贴纸、喜爱/自定义表情与搜索。
+- 消息框表情面板独立为 `message-emoji-box.vue`，布局与评论区一致但适配消息输入场景。
+- 表情数据对应接口：
+  - `/aweme/v1/web/emoji/list/`
+  - `/aweme/v1/web/im/resources/emoticon/trending`
+  - `/aweme/v1/web/im/resource/list/aggregation`
+  - `/aweme/v1/web/im/resource/emoticon/search`
+- 评论文本解析与安全净化在 `src/utils/commentParser.ts`、`src/utils/html.ts` 中处理。
 
-   - 基于 RBAC 的权限管理系统
-   - 用户管理（创建、编辑、删除、状态管理）
-   - 角色权限配置
-   - 动态菜单管理
-   - 系统设置（主题、布局、配色方案）
+### 9. 接口层
 
-2. 数据分析与可视化
+- `src/api/request.ts`：axios 实例，统一 `baseURL`、`withCredentials`、POST 表单序列化和响应预处理。
+- `src/api/urls.ts`：集中维护抖音 Web 接口路径，覆盖登录、推荐流、视频详情、搜索、用户、评论、通知、私信、表情、直播等。
+- `src/api/apis.ts`：接口方法封装。
+- `src/api/tyeps/`：请求/响应类型定义。
 
-   - 多维数据分析仪表板
-   - 实时数据监控
-   - 多种图表展示（面积图、折线图、饼图、柱状图）
-   - 自定义数据报表
-   - 数据导出功能
+开发环境通过 Vite 代理转发：
 
-3. 监控中心
+```text
+前端 /api/*  ->  VITE_BASE_URL（默认 http://localhost:3010）/*
+前端 /douyin/* -> https://www.douyin.com/*
+```
 
-   - 实时用户行为监控
-   - 系统性能监控（CPU、内存、磁盘使用率）
-   - 登录日志和安全审计
-   - 操作日志记录
-   - 异常监控和告警
+后端实现请参考 [douyin-api](https://github.com/mafqla/douyin-api)。
 
-4. 内容管理
+## 状态管理
 
-   - 视频内容审核
-   - 用户举报处理
-   - 评论管理
-   - 敏感词过滤
-   - 内容推荐配置
+| Store | 作用 |
+| --- | --- |
+| `user.ts` | 用户信息、登录态、退出登录、登录态刷新 |
+| `videos.ts` | 视频列表与播放数据 |
+| `current-video.ts` | 当前播放视频 |
+| `videos-control.ts` | 视频控制状态 |
+| `video-interaction.ts` | 点赞/收藏/评论等交互状态 |
+| `comment.ts` | 评论状态 |
+| `notice.ts` | 通知未读数与通知状态 |
+| `discover.ts` | 精选页状态 |
+| `player-setting.ts` | 播放器设置持久化 |
+| `setting.ts` | 主题等全局设置 |
+| `sidebar.ts` | 侧边栏状态 |
 
-5. 运营管理
-   - 活动管理
-   - 广告投放
-   - 用户反馈处理
-   - 系统公告发布
-   - 数据统计报表
+## 目录说明
 
-## 项目亮点
+```text
+packages/douyin-portal/
+├── src/
+│   ├── api/                  # 请求封装与接口定义
+│   ├── assets/
+│   │   ├── icons/            # SVG 图标（由 vite-plugin-svg-icons 注册）
+│   │   └── styles/           # 全局样式、主题变量、mixin
+│   ├── components/
+│   │   ├── auth/             # 登录弹窗与扫码/验证码/密码登录
+│   │   ├── common/           # 通用基础组件与输入框/表情/瀑布流/搜索
+│   │   ├── discover/         # 精选页组件
+│   │   ├── header/           # 顶栏、消息面板、通知面板、用户弹层
+│   │   ├── swiper/           # 视频流滑动容器
+│   │   ├── ui/               # 自定义 UI 基础组件
+│   │   ├── user/             # 用户主页/作品/喜欢/收藏/历史/稍后再看
+│   │   ├── video-components/ # 视频信息、评论、操作栏、视频列表
+│   │   └── video-player/     # 播放器与插件
+│   ├── hooks/                # useTheme、useScroll、快捷键等
+│   ├── layout/               # 全局布局
+│   ├── router/               # 路由配置
+│   ├── stores/               # Pinia stores
+│   ├── utils/                # 工具函数
+│   └── views/                # 页面
+├── vite.config.ts            # 代理、自动导入、SVG 图标、依赖预构建
+└── package.json
+```
 
-1. 技术栈现代化
+## 本地开发
 
-   - 基于 Vue 3 和 React 18 的最新技术栈
-   - TypeScript 保证代码质量和类型安全
-   - Vite 构建工具提供极速开发体验
-   - Monorepo 架构便于代码共享和统一管理
+### 1. 环境要求
 
-2. 优秀的用户体验
+- Node.js：`^20.19.0 || >=22.12.0`（Vite 8 要求）
+- pnpm：建议 9/10（仓库使用 pnpm workspace / lockfile v9）
+- 后端 API：启动 [douyin-api](https://github.com/mafqla/douyin-api)，默认监听 `http://localhost:3010`
 
-   - 流畅的视频播放和切换
-   - 响应式设计适配多种设备
-   - 优化的虚拟列表和懒加载
-   - 丰富的交互动画效果
-
-3. 强大的数据分析
-
-   - 多维度数据可视化
-   - 实时数据监控
-   - 自定义数据报表
-   - 智能数据分析
-
-4. 安全性
-
-   - RBAC 权限管理
-   - 操作日志审计
-   - 敏感数据加密
-   - XSS/CSRF 防护
-
-5. 可扩展性
-   - 模块化设计
-   - 插件化架构
-   - 统一的状态管理
-   - 标准化的接口规范
-
-
-
-## 环境要求
-
-- Node.js 16+
-- pnpm 包管理器
-
-## 开发指南
-
-### 环境准备
-
-1. 安装 Node.js (推荐 v16.x 或更高版本)
-2. 安装 pnpm
-   ```bash
-   npm install -g pnpm
-   ```
-
-### 安装依赖
+### 2. 安装依赖
 
 ```bash
-# 安装所有依赖
 pnpm install
-
-# 安装单个项目依赖
-pnpm --filter @douyin/portal install
-pnpm --filter @douyin/creator install
-pnpm --filter @douyin/admin install
 ```
 
-### 启动开发服务器
+### 3. 配置环境变量
 
-用户端：
+`packages/douyin-portal` 已提供多个环境文件：
+
+- `.env.staging`：开发默认环境，`VITE_BASE_URL=http://localhost:3010`
+- `.env.dev`：开发/联调环境
+- `.env.prod`：生产环境
+
+如需连接自己的后端，修改对应环境文件中的 `VITE_BASE_URL` 和 `VITE_BASE_API` 即可。
+
+### 4. 启动 douyin-portal
 
 ```bash
-# 方式 1：在根目录运行
+# 根目录启动
 pnpm portal
 
-# 方式 2：进入项目目录运行
+# 或进入子包启动
 cd packages/douyin-portal
 pnpm dev
 ```
 
-创作者平台：
+默认访问 `http://127.0.0.1:3000`。
+
+### 5. 类型检查、构建与测试
 
 ```bash
-# 方式 1：在根目录运行
-pnpm creator
+# 类型检查
+cd packages/douyin-portal
+pnpm type-check
 
-# 方式 2：进入项目目录运行
-cd packages/douyin-creator
-pnpm dev
-```
-
-管理后台：
-
-```bash
-# 方式 1：在根目录运行
-pnpm admin
-
-# 方式 2：进入项目目录运行
-cd packages/douyin-admin
-pnpm dev
-```
-
-### 构建项目
-
-```bash
-# 构建用户端（开发环境）
-pnpm build:portal-dev
-
-# 构建用户端（生产环境）
+# 生产构建
+pnpm build:prod
+# 或根目录
 pnpm build:portal
 
-# 构建创作者平台
-pnpm build:creator
+# 开发环境构建
+pnpm build:dev
 
-# 构建管理后台
-pnpm build:admin
+# 单元测试
+pnpm test:unit
 ```
 
-### 预览构建结果
+### 6. 首次打开某个动态路由报 `504 Outdated Optimize Dep`？
+
+Vite 的依赖预构建缓存可能尚未包含动态路由里自动导入的 Element Plus 样式依赖。项目已在 `vite.config.ts` 的 `optimizeDeps.include` 中预置常用 Element Plus 样式依赖；如仍遇到旧缓存，可刷新页面，或停止 Vite 后重新执行 `pnpm --filter douyin-portal dev -- --force`。
+
+## 其他子应用
+
+### douyin-creator（创作者平台）
+
+- 内容创作与管理：视频上传、内容编辑、合集、素材库
+- 数据分析与可视化：粉丝、视频、互动数据、数据周报
+- 直播管理、收益管理、创作辅助工具
+
+当前处于早期 UI/功能阶段，尚未完整对接后端。
+
+### douyin-admin（管理后台）
+
+- 系统管理：RBAC 权限、用户/角色/菜单管理、系统设置
+- 数据分析、监控中心、内容审核、运营管理
+- 当前处于早期 UI/功能阶段，尚未完整对接后端。
+
+### api-docs（接口文档）
+
+根目录提供脚本：
 
 ```bash
-# 预览用户端
+pnpm api-docs
+pnpm build:api-docs
+pnpm preview:api-docs
+```
+
+## 根目录常用脚本
+
+```bash
+# 启动子应用
+pnpm portal
+pnpm creator
+pnpm admin
+pnpm api-docs
+
+# 构建
+pnpm build:portal-dev
+pnpm build:portal
+pnpm build:creator
+pnpm build:admin
+pnpm build:api-docs
+
+# 预览构建结果
 pnpm preview:portal
-
-# 预览创作者平台
 pnpm preview:creator
-
-# 预览管理后台
 pnpm preview:admin
+pnpm preview:api-docs
 ```
 
 ## 项目截图
@@ -307,9 +350,9 @@ pnpm preview:admin
 
 ![用户端首页](docs/images/portal-home.png)
 
-- 视频流页面
+- 推荐视频流
 - 个人中心
-- 发现页
+- 消息与通知面板
 
 ### 创作者平台
 
@@ -319,39 +362,61 @@ pnpm preview:admin
 - 视频管理页面
 - 直播管理
 
+## 开发约定
+
+1. 提交信息使用英文 Conventional Commits 格式，例如：
+   - `feat(douyin-portal): ...`
+   - `fix(douyin-portal): ...`
+   - `docs(api-docs): ...`
+2. 前端依赖升级先更新 `package.json`，不要在仓库中直接提交 `node_modules`。
+3. `douyin-portal` 组件和交互优先对齐抖音网页版的真实结构与样式。
+4. 修改 Vite 配置或依赖后，检查动态路由能否正常加载，避免懒加载模块出现 504 缓存问题。
 
 ## 常见问题
 
+### 1. pnpm 安装依赖失败
 
-1. pnpm 安装依赖失败
+```bash
+pnpm store prune
+pnpm install
+```
 
-   ```bash
-   # 清除 pnpm 缓存后重试
-   pnpm store prune
-   pnpm install
-   ```
+### 2. 端口被占用
 
-2. 端口被占用
+```bash
+# Windows
+netstat -ano | findstr :3000
+taskkill /PID <PID> /F
 
-   ```bash
-   # Windows 查找并结束占用端口的进程
-   netstat -ano | findstr :<port>
-   taskkill /PID <PID> /F
-   ```
+# Linux / macOS
+lsof -i :3000
+kill <PID>
+```
 
-3. 构建失败
-   - 检查 Node.js 版本是否符合要求 (>=16.0.0)
-   - 检查是否有语法错误或类型错误
-   - 检查依赖版本兼容性
+### 3. 页面接口请求失败
 
+- 确认 `douyin-api` 已启动并监听 `VITE_BASE_URL` 指定端口。
+- 检查 `.env.staging` / `.env.dev` 的 `VITE_BASE_URL`。
+- 部分接口依赖登录态 Cookie，需要先在页面上完成登录。
+
+### 4. Vite 动态导入报错或页面白屏
+
+- 确认 Node.js 版本满足 Vite 8 要求。
+- 确认 `vite.config.ts` 中 `optimizeDeps.include` 未被误删。
+- 清理 Vite 缓存后重启开发服务器：
+
+```bash
+rm -rf packages/douyin-portal/node_modules/.vite
+pnpm portal
+```
 
 ## 贡献指南
 
 1. Fork 本仓库
-2. 创建你的特性分支 (`git checkout -b feature/amazing-feature`)
-3. 提交你的更改 (`git commit -m 'Add some amazing feature'`)
-4. 推送到分支 (`git push origin feature/amazing-feature`)
-5. 打开一个 Pull Request
+2. 创建特性分支：`git checkout -b feature/amazing-feature`
+3. 提交修改：`git commit -m 'feat(douyin-portal): add amazing feature'`
+4. 推送到分支：`git push origin feature/amazing-feature`
+5. 发起 Pull Request
 
 ## 许可证
 
