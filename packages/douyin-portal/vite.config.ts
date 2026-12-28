@@ -15,6 +15,21 @@ export default defineConfig(({ command, mode }) => {
   const isProd = mode === 'prod'
 
   return {
+    optimizeDeps: {
+      // unplugin-vue-components 注入的 Element Plus 样式依赖在动态路由首次加载时才可见，
+      // 预先纳入预构建，避免新路由首次打开时因 504 Outdated Optimize Dep 导致动态导入失败
+      include: [
+        'element-plus/es',
+        'element-plus/es/components/base/style/css',
+        'element-plus/es/components/dialog/style/css',
+        'element-plus/es/components/divider/style/css',
+        'element-plus/es/components/input/style/css',
+        'element-plus/es/components/message/style/css',
+        'element-plus/es/components/popover/style/css',
+        'element-plus/es/components/scrollbar/style/css',
+        'element-plus/es/components/switch/style/css'
+      ]
+    },
     server: {
       host: '127.0.0.1',
       port: 3000,
