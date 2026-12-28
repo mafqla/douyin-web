@@ -13,8 +13,23 @@ request.interceptors.request.use(
       // authorization: token || ''
     } as unknown as AxiosRequestHeaders
 
-    //等于post请求，且请求参数为对象
-    if (config.method === 'post') {
+    // 等于 post 请求且请求参数为普通对象时，序列化为表单格式，避免声明了
+    // application/x-www-form-urlencoded 却发送 JSON 字符串导致后端读不到参数
+    if (
+      config.method === 'post' &&
+      config.data &&
+      typeof config.data === 'object' &&
+      !(config.data instanceof FormData) &&
+      !(config.data instanceof URLSearchParams)
+    ) {
+      const formData = new URLSearchParams()
+      Object.entries(config.data as Record<string, unknown>).forEach(
+        ([key, value]) => {
+          if (value === undefined || value === null) return
+          formData.append(key, String(value))
+        }
+      )
+      config.data = formData
       config.headers['Content-Type'] = 'application/x-www-form-urlencoded'
     }
 

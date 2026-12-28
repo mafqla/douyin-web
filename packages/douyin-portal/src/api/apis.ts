@@ -52,6 +52,32 @@ import type { IFollowLiveFeedRes } from './tyeps/request_response/followLiveFeed
 import type { IMusicDetailRes } from './tyeps/request_response/musicDetailRes'
 import type { IQrcodeParams } from './tyeps/request_params/qrcodeParams'
 import type { IQrcodeRes } from './tyeps/request_response/qrcodeRes'
+import type {
+  IPassportQrcodeRes,
+  IPassportCheckQrconnectRes,
+  IPassportAccountInfoRes,
+  IPassportSendCodeRes,
+  IPassportSmsLoginRes
+} from './tyeps/request_response/passportRes'
+import type {
+  INoticeListParams,
+  INoticeListRes,
+  INoticeCountParams,
+  INoticeCountRes,
+  INoticeDetailRes,
+  INoticeDiggListParams,
+  INoticeDiggListRes,
+  INoticeDelRes
+} from './tyeps/request_response/noticeRes'
+import type {
+  ICommonRes,
+  IChallengeInfo,
+  IDanmakuListRes,
+  ISeriesCollectionsRes,
+  ISeriesDetailRes,
+  ISeriesAwemeRes,
+  IMusicAwemeRes
+} from './tyeps/request_response/commonRes'
 
 import urls from './urls'
 import type { IuserLocatePostParams } from './tyeps/request_params/userLocatePostParams'
@@ -671,6 +697,534 @@ export default {
   getQrcodeInfo: (params: IQrcodeParams): Promise<IQrcodeRes> => {
     return request.get(urls.qrcode_info, {
       params
+    })
+  },
+
+  // ==================== 登录（passport） ====================
+
+  /**
+   * @description 获取抖音网页登录二维码（扫码登录第一步）
+   * @param {string} next 登录成功后跳转地址，默认 https://www.douyin.com/
+   * @return {Promise<IPassportQrcodeRes>} data.qrcode 为二维码 PNG 的 base64，data.token 用于轮询扫码状态
+   */
+  getPassportQrcode: (
+    next: string = 'https://www.douyin.com/'
+  ): Promise<IPassportQrcodeRes> => {
+    return request.get(urls.passport_qrcode, {
+      params: { next }
+    })
+  },
+
+  /**
+   * @description 轮询扫码登录状态（扫码登录第二步）
+   * @param {string} token 二维码 token（来自 getPassportQrcode）
+   * @param {string} next 登录成功后跳转地址
+   * @return {Promise<IPassportCheckQrconnectRes>} 扫码状态
+   */
+  checkPassportQrconnect: (
+    token: string,
+    next: string = 'https://www.douyin.com/'
+  ): Promise<IPassportCheckQrconnectRes> => {
+    return request.get(urls.passport_check_qrconnect, {
+      params: { token, next }
+    })
+  },
+
+  /**
+   * @description 获取当前登录账号信息，可用于检查登录态是否有效
+   * @return {Promise<IPassportAccountInfoRes>} 账号信息
+   */
+  getPassportAccountInfo: (): Promise<IPassportAccountInfoRes> => {
+    return request.get(urls.passport_account_info)
+  },
+
+  /**
+   * @description 发送短信验证码（写操作：会真实发送短信）
+   * @param {string} mobile 手机号
+   * @param {number|string} type 验证码类型，默认 7（网页登录验证码）
+   * @return {Promise<IPassportSendCodeRes>} 发送结果
+   */
+  sendPassportSmsCode: (
+    mobile: string,
+    type: number | string = 7
+  ): Promise<IPassportSendCodeRes> => {
+    return request.post(urls.passport_send_code, {
+      mobile,
+      type
+    })
+  },
+
+  /**
+   * @description 短信验证码登录（写操作：成功后后端会更新本地 Cookie）
+   * @param {string} mobile 手机号
+   * @param {string} code 验证码
+   * @param {number|string} type 验证码类型，默认 7
+   * @param {number|string} need_frozen_user 是否需要冻结用户，默认 0
+   * @return {Promise<IPassportSmsLoginRes>} 登录结果
+   */
+  passportSmsLogin: (
+    mobile: string,
+    code: string,
+    type: number | string = 7,
+    need_frozen_user: number | string = 0
+  ): Promise<IPassportSmsLoginRes> => {
+    return request.post(urls.passport_sms_login, {
+      mobile,
+      code,
+      type,
+      need_frozen_user
+    })
+  },
+
+  // ==================== 通知 ====================
+
+  /**
+   * @description 获取当前登录账号的消息通知列表
+   * @param {INoticeListParams} params 通知查询参数
+   * @return {Promise<INoticeListRes>} 通知列表
+   */
+  getNoticeList: (params: INoticeListParams = {}): Promise<INoticeListRes> => {
+    return request.get(urls.notice_list, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取通知未读数（评论/@、点赞、粉丝等分区计数）
+   * @param {INoticeCountParams} params 查询参数
+   * @return {Promise<INoticeCountRes>} 各分区未读数
+   */
+  getNoticeCount: (
+    params: INoticeCountParams = {}
+  ): Promise<INoticeCountRes> => {
+    return request.get(urls.notice_count, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取单条通知详情
+   * @param {string} notice_id_str 通知 ID（取自通知列表的 nid_str）
+   * @return {Promise<INoticeDetailRes>} 通知详情
+   */
+  getNoticeDetail: (notice_id_str: string): Promise<INoticeDetailRes> => {
+    return request.get(urls.notice_detail, {
+      params: { notice_id_str }
+    })
+  },
+
+  /**
+   * @description 获取某条点赞通知下的点赞用户列表
+   * @param {INoticeDiggListParams} params 注意参数名是 notice_id，不是 notice_id_str
+   * @return {Promise<INoticeDiggListRes>} 点赞用户列表
+   */
+  getNoticeDiggList: (
+    params: INoticeDiggListParams
+  ): Promise<INoticeDiggListRes> => {
+    return request.get(urls.notice_digg_list, {
+      params
+    })
+  },
+
+  /**
+   * @description 删除一条通知（写操作，请谨慎调用）
+   * @param {string} notice_id_str 通知 ID
+   * @param {number|string} action_type 删除动作类型，默认 0
+   * @return {Promise<INoticeDelRes>} 删除结果
+   */
+  deleteNotice: (
+    notice_id_str: string,
+    action_type: number | string = 0
+  ): Promise<INoticeDelRes> => {
+    return request.post(urls.notice_del, {
+      notice_id_str,
+      action_type
+    })
+  },
+
+  // ==================== 公共与搜索 ====================
+
+  /**
+   * @description 获取表情列表
+   */
+  getEmojiList: (): Promise<ICommonRes> => {
+    return request.get(urls.emoji_list)
+  },
+
+  /**
+   * @description 获取收藏 / 自定义表情
+   * @param {number} cursor 游标
+   * @param {number} count 数量
+   */
+  getEmoticonTrending: (
+    cursor: number = 0,
+    count: number = 20
+  ): Promise<ICommonRes> => {
+    return request.get(urls.emoticon_trending, {
+      params: { cursor, count }
+    })
+  },
+
+  /**
+   * @description 获取热搜词相关视频列表
+   * @param params keyword 热搜词 / sentence_id 热搜词 sentence_id / cursor / count
+   */
+  getHotSearchVideoList: (params: {
+    keyword?: string
+    sentence_id?: string
+    cursor?: number
+    offset?: number
+    count?: number
+  }): Promise<ICommonRes> => {
+    return request.get(urls.hot_search_video, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取精选页频道标签
+   */
+  getHomeChannelSetting: (): Promise<ICommonRes> => {
+    return request.get(urls.home_channel_setting)
+  },
+
+  /**
+   * @description 获取当前请求设备 / 用户查询信息
+   */
+  getQueryUser: (): Promise<ICommonRes> => {
+    return request.get(urls.query_user)
+  },
+
+  /**
+   * @description 获取当前 IP 归属地
+   */
+  getQueryIpLocation: (): Promise<ICommonRes> => {
+    return request.get(urls.query_ip_location)
+  },
+
+  /**
+   * @description 获取省份列表
+   */
+  getAreaProvinceList: (): Promise<ICommonRes> => {
+    return request.get(urls.area_province_list)
+  },
+
+  /**
+   * @description 获取 AB 实验参数
+   */
+  getAbParams: (): Promise<ICommonRes> => {
+    return request.get(urls.ab_params)
+  },
+
+  /**
+   * @description 获取放映厅剧场 Banner
+   */
+  getLvideoTheaterBanner: (): Promise<ICommonRes> => {
+    return request.get(urls.lvideo_theater_banner)
+  },
+
+  /**
+   * @description 获取放映厅活动列表
+   */
+  getLvideoSpringList: (): Promise<ICommonRes> => {
+    return request.get(urls.lvideo_spring_list)
+  },
+
+  /**
+   * @description 话题 / 挑战搜索
+   * @param {string} keyword 关键词
+   * @param {number} cursor 游标
+   * @param {number} count 数量
+   */
+  searchChallenge: (
+    keyword: string,
+    cursor: number = 0,
+    count: number = 10
+  ): Promise<ICommonRes> => {
+    return request.get(urls.challenge_search, {
+      params: { keyword, cursor, count }
+    })
+  },
+
+  /**
+   * @description 获取话题详情
+   * @param {string} ch_id 话题 ID
+   * @param {string} source 来源
+   */
+  getChallengeDetail: (
+    ch_id: string,
+    source: string = 'channel_pc_web'
+  ): Promise<ICommonRes & { challenge_info?: IChallengeInfo }> => {
+    return request.get(urls.challenge_detail, {
+      params: { ch_id, source }
+    })
+  },
+
+  /**
+   * @description 获取话题下的视频列表
+   * @param params ch_id / cursor / offset / count / query_type / sort_type
+   */
+  getChallengeAweme: (params: {
+    ch_id: string
+    cursor?: number
+    offset?: number
+    count?: number
+    query_type?: number
+    sort_type?: number
+  }): Promise<ICommonRes> => {
+    return request.get(urls.challenge_aweme, {
+      params
+    })
+  },
+
+  // ==================== 用户新增 ====================
+
+  /**
+   * @description 获取用户社交关系计数（关注 / 粉丝等）
+   * @param {string} sec_user_id 用户加密 ID（可选）
+   */
+  getSocialCount: (sec_user_id?: string): Promise<ICommonRes> => {
+    return request.get(urls.social_count, {
+      params: sec_user_id ? { sec_user_id } : undefined
+    })
+  },
+
+  /**
+   * @description 获取当前登录用户设置
+   */
+  getUserSettings: (): Promise<ICommonRes> => {
+    return request.get(urls.user_settings)
+  },
+
+  /**
+   * @description 获取用户创作者面板入口 / 权限信息
+   */
+  getUserDashboard: (): Promise<ICommonRes> => {
+    return request.get(urls.user_dashboard)
+  },
+
+  /**
+   * @description 获取用户关注分类计数
+   * @param {string} sec_user_id 用户加密 ID（可选）
+   */
+  getFollowingCategoryCount: (sec_user_id?: string): Promise<ICommonRes> => {
+    return request.get(urls.following_category_count, {
+      params: sec_user_id ? { sec_user_id } : undefined
+    })
+  },
+
+  /**
+   * @description 获取用户关注的作者列表
+   * @param params sec_user_id / cursor / count
+   */
+  getFollowingAuthor: (params: {
+    sec_user_id: string
+    cursor?: number
+    count?: number
+  }): Promise<ICommonRes> => {
+    return request.get(urls.following_author, {
+      params
+    })
+  },
+
+  // ==================== 视频新增 ====================
+
+  /**
+   * @description 批量获取视频详情
+   * @param {string|string[]} aweme_ids 视频 ID 列表（支持数组或 JSON 数组字符串 / 逗号分隔字符串）
+   * @param {number|string} request_source 请求来源，默认 0
+   */
+  getMultiVideoDetail: (
+    aweme_ids: string | string[],
+    request_source: number | string = 0
+  ): Promise<ICommonRes> => {
+    const ids = Array.isArray(aweme_ids)
+      ? JSON.stringify(aweme_ids.map(String))
+      : aweme_ids
+    return request.get(urls.multi_video_detail, {
+      params: { aweme_ids: ids, request_source }
+    })
+  },
+
+  /**
+   * @description 获取长视频详情
+   * @param params aweme_id 或 vid
+   */
+  getLongVideoDetail: (params: {
+    aweme_id?: string
+    vid?: string
+  }): Promise<ICommonRes> => {
+    return request.get(urls.long_video_detail, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取长视频元信息
+   * @param params aweme_id 或 vid
+   */
+  getLongVideoMeta: (params: {
+    aweme_id?: string
+    vid?: string
+  }): Promise<ICommonRes> => {
+    return request.get(urls.long_video_meta, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取视频弹幕列表（分页）
+   * @param params item_id 视频 ID / cursor / count
+   */
+  getDanmakuList: (params: {
+    item_id: string
+    cursor?: number
+    count?: number
+  }): Promise<IDanmakuListRes> => {
+    return request.get(urls.danmaku_list, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取视频弹幕数据（旧版 / 全量接口）
+   * @param params item_id / duration 视频时长（毫秒）/ enable_topic
+   */
+  getDanmakuV2: (params: {
+    item_id: string
+    duration?: number
+    enable_topic?: number
+  }): Promise<ICommonRes> => {
+    return request.get(urls.danmaku_get_v2, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取视频弹幕配置
+   * @param {string} aweme_id 视频 ID
+   */
+  getDanmakuConf: (aweme_id: string): Promise<ICommonRes> => {
+    return request.get(urls.danmaku_conf, {
+      params: { aweme_id }
+    })
+  },
+
+  /**
+   * @description 获取壁纸作品信息
+   * @param {string} aweme_id 视频 ID
+   */
+  getWallpaperItem: (aweme_id: string): Promise<ICommonRes> => {
+    return request.get(urls.wallpaper_item, {
+      params: { aweme_id }
+    })
+  },
+
+  /**
+   * @description 获取已看作品的锚点信息
+   * @param {string} aweme_id 视频 ID
+   */
+  getWatchedAnchors: (aweme_id: string): Promise<ICommonRes> => {
+    return request.get(urls.watched_anchors, {
+      params: { aweme_id }
+    })
+  },
+
+  /**
+   * @description 获取推荐页视频流（兼容旧路径 /web/tab/feed/）
+   */
+  getTabFeedCompat: (
+    count: number,
+    refresh_index: number
+  ): Promise<IrecommendFeedRes> => {
+    return request.get(urls.tab_feed_compat, {
+      params: { count, refresh_index }
+    })
+  },
+
+  /**
+   * @description 点赞 / 取消点赞视频（写操作，请谨慎调用）
+   * @param {string} aweme_id 视频 ID
+   * @param {number} type 1 点赞 0 取消点赞
+   * @param {number|string} item_type 作品类型，默认 0
+   */
+  diggItem: (
+    aweme_id: string,
+    type: 0 | 1,
+    item_type: number | string = 0
+  ): Promise<ICommonRes> => {
+    return request.get(urls.digg_item, {
+      params: { aweme_id, type, item_type }
+    })
+  },
+
+  // ==================== 音乐与短剧新增 ====================
+
+  /**
+   * @description 获取音乐下的视频列表
+   * @param {string} music_id 音乐 ID
+   * @param {number} cursor 游标
+   * @param {number} count 数量
+   */
+  getMusicAweme: (
+    music_id: string,
+    cursor: number = 0,
+    count: number = 10
+  ): Promise<IMusicAwemeRes> => {
+    return request.get(urls.music_aweme, {
+      params: { music_id, cursor, count }
+    })
+  },
+
+  /**
+   * @description 获取用户收藏的短剧
+   * @param {number} count 数量
+   * @param {number} cursor 游标
+   */
+  getSeriesCollections: (
+    count: number = 20,
+    cursor: number = 0
+  ): Promise<ISeriesCollectionsRes> => {
+    return request.get(urls.series_collections, {
+      params: { count, cursor }
+    })
+  },
+
+  /**
+   * @description 获取短剧 / 系列详情
+   * @param {string} series_id 短剧 / 系列 ID
+   */
+  getSeriesDetail: (series_id: string): Promise<ISeriesDetailRes> => {
+    return request.get(urls.series_detail, {
+      params: { series_id }
+    })
+  },
+
+  /**
+   * @description 获取短剧 / 系列下的视频列表
+   * @param {string} series_id 短剧 / 系列 ID
+   * @param {number} cursor 游标
+   * @param {number} count 数量
+   */
+  getSeriesAweme: (
+    series_id: string,
+    cursor: number = 0,
+    count: number = 10
+  ): Promise<ISeriesAwemeRes> => {
+    return request.get(urls.series_aweme, {
+      params: { series_id, cursor, count }
+    })
+  },
+
+  // ==================== 直播新增 ====================
+
+  /**
+   * @description 通过房间 ID 获取直播推流 / 房间信息
+   * @param {string} room_id 直播间 ID
+   */
+  getLiveRoomInfo: (room_id: string): Promise<ICommonRes> => {
+    return request.get(urls.live_room_info, {
+      params: { room_id }
     })
   }
 }

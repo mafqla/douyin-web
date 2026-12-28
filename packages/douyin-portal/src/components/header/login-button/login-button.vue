@@ -1,19 +1,16 @@
 <script setup lang="ts">
-import useTheme from '@/hooks/useTheme'
-import { DyPopover, DyButton } from '@/components/ui'
-const { toggleTheme } = useTheme()
+import { DyButton } from '@/components/ui'
+
+const emit = defineEmits<{
+  (e: 'login'): void
+}>()
 </script>
 <template>
   <div class="login-button">
-    <dy-popover position="bottomRight" trigger="click">
-      <dy-button type="primary" class="login-btn">
-        <svg-icon class="user-avatar-icon" icon="circle_close" />
-        <span class="login-button-title">登录</span>
-      </dy-button>
-      <template #content>
-        <user-popup :isLogin="false" />
-      </template>
-    </dy-popover>
+    <dy-button type="primary" class="login-btn" @click="emit('login')">
+      <svg-icon class="user-avatar-icon" icon="circle_close" />
+      <span class="login-button-title">登录</span>
+    </dy-button>
   </div>
 </template>
 

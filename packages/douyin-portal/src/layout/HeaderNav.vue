@@ -12,9 +12,9 @@ import {
 import { login } from '@/components/auth'
 import { userStore } from '@/stores/user'
 //是否登录
-let isLogin: any = ref(false)
+const isLogin: any = ref(false)
 
-let dialogTableVisible: any = ref(false)
+const dialogTableVisible: any = ref(false)
 const store = userStore()
 
 watchEffect(() => {
@@ -129,24 +129,19 @@ const handlePost = () => {
             <header-avatar />
           </template>
           <template v-else>
-            <login-button @click="dialogTableVisible = true" />
+            <login-button @login="dialogTableVisible = true" />
             <el-dialog
               v-model="dialogTableVisible"
-              title="登录后免费畅享高清视频"
               align-center
-              center
+              :show-close="false"
               :append-to-body="true"
               :destroy-on-close="true"
               class="login-pannel"
             >
-              <div class="login-pannel__header-title-desc">
-                <ul id="sub-title">
-                  <li id="comment">点赞评论随心发</li>
-                  <li id="live">直播间畅聊打赏</li>
-                  <li id="friend">朋友视频一键览</li>
-                </ul>
-              </div>
-              <login />
+              <login
+                @close="dialogTableVisible = false"
+                @success="dialogTableVisible = false"
+              />
             </el-dialog>
           </template>
         </div>
@@ -456,27 +451,18 @@ const handlePost = () => {
 </style>
 
 <style lang="scss">
-.login-pannel {
-  background: url(../assets/login-resetpwd-bg.png) 0% 0% / 100% no-repeat
+.login-pannel.el-dialog {
+  width: 712px;
+  max-width: calc(100vw - 32px);
+  padding: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  background: url(../assets/login-resetpwd-bg.png) 0% 0% / cover no-repeat
     rgb(255, 255, 255);
-  border-radius: 8px;
-  box-shadow: 0 0 24px rgba(0, 0, 0, 0.1);
-  // min-height: 568px;
-  min-height: 600px;
-  padding: 24px 38px 40px;
-  // transform: scale(1);
-  transform: scale(0.75) !important;
-  width: 480px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
 
   .el-dialog__header {
-    padding: 0;
-
-    .el-dialog__title {
-      font-size: 24px;
-      font-weight: 500;
-      height: 34px;
-      line-height: 34px;
-    }
+    display: none;
   }
 
   .el-dialog__body {

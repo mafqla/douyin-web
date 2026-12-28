@@ -10,7 +10,11 @@ import {
   MoreHorizontal,
   ChevronRight,
   FolderOpen,
-  Plus
+  Plus,
+  LogIn,
+  Bell,
+  Music,
+  Radio
 } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
@@ -38,7 +42,11 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   Bookmark,
   History,
   MoreHorizontal,
-  FolderOpen
+  FolderOpen,
+  LogIn,
+  Bell,
+  Music,
+  Radio
 }
 
 export function Sidebar({ categories, selectedApiId, onSelectApi }: SidebarProps) {

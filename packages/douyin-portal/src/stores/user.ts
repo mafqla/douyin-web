@@ -13,8 +13,6 @@ export const userStore = defineStore('user', {
   }),
 
   actions: {
-    // 设置用户信息, 调用登录接口
-
     // 获取用户信息
     async getUserInfo() {
       const user_info = await apis.getUserInfo()
@@ -23,28 +21,37 @@ export const userStore = defineStore('user', {
       this.isLoading = false
     },
 
-    //判断是否登录
-    // isLogin() {
-    //   return this.isLogin
-    // },
+    /**
+     * 重新获取登录态（扫码 / 短信登录成功后，或应用启动时调用）
+     * @returns {Promise<boolean>} 是否已登录
+     */
+    async refreshLoginState(): Promise<boolean> {
+      try {
+        const user_info = await apis.getUserInfo()
+        if (user_info?.status_code === 0 && user_info.user) {
+          this.userInfo = user_info
+          this.isLogin = true
+          this.isLoading = false
+          return true
+        }
+      } catch (error) {
+        console.error('获取登录态失败:', error)
+      }
+      this.userInfo = {} as IUserDetailRes
+      this.isLogin = false
+      this.isLoading = false
+      return false
+    },
+
     logout() {
       // 清空用户信息为空对象
-      this.userInfo = {} as any
+      this.userInfo = {} as IUserDetailRes
       this.token = ''
+      this.isLogin = false
       // 清空本地存储
       localStorage.clear()
       this.routerKey = ''
       videoStore().$reset()
-      // window.location.reload()
-    },
-
-    async postCode(email: string) {
-      // const data = await PostAuthSendCode(email)
-      // console.log(data)
-    },
-    async codeLogin(email: string, code: string) {
-      // const data = await PostAuthLogin(email, code)
-      // console.log(data)
     }
   },
   persist: {
