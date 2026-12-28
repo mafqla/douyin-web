@@ -137,6 +137,7 @@ watchEffect(() => {
   flex-grow: 1;
   overflow: hidden;
   position: relative;
+  transition: padding-right 0.2s ease;
   width: 100%;
   height: 100%;
 
@@ -202,6 +203,12 @@ watchEffect(() => {
   &.search.scrolled,
   &.video.scrolled {
     background: var(--color-bg-b0);
+  }
+}
+
+@media (min-width: 1024px) {
+  html.message-panel-open .right-container {
+    padding-right: 436px;
   }
 }
 

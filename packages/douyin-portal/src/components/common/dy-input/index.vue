@@ -225,8 +225,8 @@ const onEmojiClick = () => {
 }
 
 const handleSelectEmoji = (emoji: any) => {
-  const { display_name, emoji_url } = emoji
-  const emojiName = display_name
+  const { display_name, emoji_url, is_sticker } = emoji
+  const emojiName = display_name || (is_sticker ? '[表情]' : '')
   const emojiImg = emoji_url.url_list[0]
   const editableDiv = richtextRef.value
   if (editableDiv) {
@@ -234,7 +234,14 @@ const handleSelectEmoji = (emoji: any) => {
     const imgElement = document.createElement('img')
     imgElement.src = emojiImg
     imgElement.alt = emojiName
-    imgElement.style.width = '24px' // 可以设置表情符号的宽度，根据需要调整
+    if (is_sticker) {
+      imgElement.style.width = '64px'
+      imgElement.style.height = '64px'
+      imgElement.style.objectFit = 'contain'
+      imgElement.style.verticalAlign = 'bottom'
+    } else {
+      imgElement.style.width = '24px' // 可以设置表情符号的宽度，根据需要调整
+    }
     insertAtCursor(imgElement)
     // 更新 textarea 的值
     textareaRef.value = textareaRef.value + emojiName

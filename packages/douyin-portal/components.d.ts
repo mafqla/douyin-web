@@ -71,6 +71,7 @@ declare module 'vue' {
     LoginButton: typeof import('./src/components/header/login-button/login-button.vue')['default']
     LoginCode: typeof import('./src/components/my/login-code/login-code.vue')['default']
     MessageBox: typeof import('./src/components/header/message-box/index.vue')['default']
+    MessageEmojiBox: typeof import('./src/components/common/dy-input/message-emoji-box.vue')['default']
     MessageReply: typeof import('./src/components/header/message-box/message-reply.vue')['default']
     MiniPlayer: typeof import('./src/components/video-player/mini-player.vue')['default']
     MixItem: typeof import('./src/components/user/user-collection/collection-mix/mix-item.vue')['default']

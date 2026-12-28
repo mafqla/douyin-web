@@ -41,11 +41,15 @@ import type { IImRelationParams } from './tyeps/request_params/imRelationParams'
 import type {
   IImConversationsRes,
   IImContactsRes,
-  IImCreateConversationRes
+  IImCreateConversationRes,
+  IImMessagesRes,
+  IImSendMessageRes
 } from './tyeps/request_response/imMessageRes'
 import type {
   IImConversationsParams,
-  IImContactsParams
+  IImContactsParams,
+  IImMessagesParams,
+  IImSendMessageParams
 } from './tyeps/request_params/imMessageParams'
 import type {
   IAtListRes,
@@ -590,6 +594,37 @@ export default {
   },
 
   /**
+   * @description 获取会话历史消息
+   */
+  getImMessages: (
+    params: IImMessagesParams
+  ): Promise<IImMessagesRes> => {
+    const query: Record<string, string | number> = {
+      conversation_id: params.conversation_id,
+      conversation_short_id: params.conversation_short_id,
+      conversation_type: params.conversation_type ?? 1,
+      cursor: params.cursor ?? 0,
+      count: params.count ?? 50
+    }
+    return request.get(urls.im_messages, { params: query })
+  },
+
+  /**
+   * @description 发送私信文本消息
+   */
+  sendImMessage: (
+    params: IImSendMessageParams
+  ): Promise<IImSendMessageRes> => {
+    return request.post(urls.im_message_send, {
+      conversation_id: params.conversation_id,
+      conversation_short_id: params.conversation_short_id,
+      conversation_type: params.conversation_type ?? 1,
+      ticket: params.ticket ?? '',
+      text: params.text
+    })
+  },
+
+  /**
    * @description 发起单聊（创建会话）
    */
   createImConversation: (
@@ -898,16 +933,44 @@ export default {
   },
 
   /**
-   * @description 获取收藏 / 自定义表情
+   * @description 获取热门 GIF / 贴纸表情列表
    * @param {number} cursor 游标
    * @param {number} count 数量
    */
   getEmoticonTrending: (
     cursor: number = 0,
-    count: number = 20
+    count: number = 80
   ): Promise<ICommonRes> => {
     return request.get(urls.emoticon_trending, {
       params: { cursor, count }
+    })
+  },
+
+  /**
+   * @description 获取自定义 / 收藏表情列表
+   * @param {number} cursor 游标
+   * @param {number} count 数量
+   */
+  getCustomStickerList: (
+    cursor: number = 0,
+    count: number = 20
+  ): Promise<ICommonRes> => {
+    return request.get(urls.sticker_aggregation, {
+      params: { custom_cursor: cursor, custom_page_size: count }
+    })
+  },
+
+  /**
+   * @description 搜索表情
+   * @param {string} keyword 搜索词
+   * @param {number} cursor 游标
+   */
+  searchEmoticon: (
+    keyword: string,
+    cursor: number = 0
+  ): Promise<ICommonRes> => {
+    return request.get(urls.emoticon_search, {
+      params: { keyword, cursor }
     })
   },
 

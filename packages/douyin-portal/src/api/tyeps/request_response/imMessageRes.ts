@@ -8,6 +8,8 @@ export interface IImConversation {
   conversation_type: number
   peer_uid: string
   peer_sec_uid: string
+  ticket?: string
+  is_self?: boolean
   last_message: string
   last_msg_type: number
   last_sender_uid: string
@@ -66,4 +68,52 @@ export interface IImCreateConversationRes {
   status_code: number
   status_msg?: string
   conversation?: IImCreatedConversation
+}
+
+/**
+ * 聊天消息卡片（分享视频 / 图文）
+ */
+export interface IImMessageCard {
+  item_id?: string
+  title?: string
+  author?: string
+  cover?: string
+  avatar?: string
+  author_sec_uid?: string
+}
+
+/**
+ * 会话历史消息
+ * 接口: /aweme/v1/web/im/messages/
+ */
+export interface IImMessage {
+  message_id: string
+  index: string
+  seq: number
+  msg_type: number
+  sender_uid: string
+  sender_sec_uid: string
+  text: string
+  content?: string
+  card?: IImMessageCard
+  image?: string
+  /** 消息时间（秒） */
+  create_time: number
+  is_self: boolean
+}
+
+export interface IImMessagesRes {
+  status_code: number
+  status_msg?: string
+  self_uid?: string
+  conversation_id?: string
+  messages: IImMessage[]
+  next_cursor?: string
+  has_more?: boolean
+}
+
+export interface IImSendMessageRes {
+  status_code: number
+  status_msg?: string
+  message?: IImMessage
 }

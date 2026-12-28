@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watchEffect } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import {
   HeaderAvatar,
   LoginButton,
@@ -31,6 +31,23 @@ const handleMessageShow = () => {
   messageBoxRef.value?.refresh()
 }
 
+const handleMessageVisibleUpdate = (visible: boolean) => {
+  // 只响应“打开”；点击页面空白不再关闭消息面板，关闭仅由面板内关闭按钮或再次点击入口触发，避免误触
+  if (visible) messageVisible.value = true
+}
+
+const handleMessageTriggerClick = () => {
+  messageVisible.value = !messageVisible.value
+}
+
+watch(messageVisible, (visible) => {
+  document.documentElement.classList.toggle('message-panel-open', visible)
+})
+
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('message-panel-open')
+})
+
 const handleMessageLogin = () => {
   messageVisible.value = false
   dialogTableVisible.value = true
@@ -42,17 +59,20 @@ const handleNoticeShow = () => {
   notice.refreshCount()
 }
 
-watchEffect(() => {
-  // console.log(store.isLogin())
-  isLogin.value = store.isLogin
-  //关闭登录弹窗
-  if (isLogin.value) {
-    dialogTableVisible.value = false
-    notice.refreshCount()
-  } else {
-    notice.reset()
-  }
-})
+watch(
+  () => store.isLogin,
+  (login) => {
+    isLogin.value = login
+    //关闭登录弹窗
+    if (login) {
+      dialogTableVisible.value = false
+      notice.refreshCount()
+    } else {
+      notice.reset()
+    }
+  },
+  { immediate: true }
+)
 
 const handlePost = () => {
   //跳转到发布页面
@@ -140,36 +160,19 @@ const handlePost = () => {
             </el-popover>
           </div>
 
-          <div class="header-right-item">
+          <div class="header-right-item" :class="{ active: messageVisible }">
             <el-popover
-              v-model:visible="messageVisible"
+              :visible="messageVisible"
               :show-arrow="false"
               placement="bottom-end"
+              trigger="click"
+              @update:visible="handleMessageVisibleUpdate"
               @show="handleMessageShow"
             >
               <template #reference>
-                <div class="header-right-item-content">
+                <div class="header-right-item-content" @click="handleMessageTriggerClick">
                   <div class="header-right-item-overplay">
-                    <svg
-                      class="icon message-icon"
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                    >
-                      <path
-                        d="M21.5 3.5L2.8 10.5l6.7 2.6 2.6 6.7 9.4-16.3z"
-                        stroke="currentColor"
-                        stroke-width="1.7"
-                        stroke-linejoin="round"
-                      />
-                      <path
-                        d="M9.5 13.1l5.2-4.8"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                      />
-                    </svg>
+                    <svg-icon class="icon message-icon" icon="message-fly" />
                   </div>
                   <p>消息</p>
                 </div>
@@ -398,16 +401,14 @@ const handlePost = () => {
               }
             }
 
-            .message-icon {
-              path {
-                fill: none !important;
-                stroke: var(--color-text-t3);
-              }
-            }
-
             & .icon {
               width: 24px;
               height: 24px;
+            }
+
+            & .icon.message-icon {
+              width: 22px;
+              height: 22px;
             }
 
             & .icon.expand {
@@ -433,9 +434,17 @@ const handlePost = () => {
                   fill: var(--color-text-t0) !important;
                 }
               }
+            }
+          }
 
-              .message-icon path {
-                stroke: var(--color-text-t0);
+          &.active {
+            .header-right-item-content {
+              p {
+                color: var(--color-text-t0);
+              }
+
+              .icon path {
+                fill: var(--color-text-t0) !important;
               }
             }
           }

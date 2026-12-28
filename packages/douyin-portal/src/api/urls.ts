@@ -96,6 +96,10 @@ export default {
   emoji_list: '/aweme/v1/web/emoji/list/',
   // 收藏 / 自定义表情
   emoticon_trending: '/aweme/v1/web/im/resources/emoticon/trending',
+  // 自定义 / 收藏表情列表
+  sticker_aggregation: '/aweme/v1/web/im/resource/list/aggregation',
+  // 搜索表情
+  emoticon_search: '/aweme/v1/web/im/resource/emoticon/search',
 
   //搜索框热搜
   hot_search: '/aweme/v1/web/hot/search/list/',
@@ -129,6 +133,10 @@ export default {
   im_relation_list: '/aweme/v1/web/im/spotlight/relation/',
   // 私信会话列表
   im_conversations: '/aweme/v1/web/im/conversations/',
+  // 会话历史消息
+  im_messages: '/aweme/v1/web/im/messages/',
+  // 发送私信消息
+  im_message_send: '/aweme/v1/web/im/message/send/',
   // 发起群聊可选联系人
   im_contacts: '/aweme/v1/web/im/contacts/',
   // 发起单聊（创建会话）

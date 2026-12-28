@@ -58,6 +58,15 @@ const handleClose = () => {
   emit('close')
 }
 
+const handleMaskMouseDown = (event: MouseEvent) => {
+  event.stopPropagation()
+}
+
+const handleMaskClick = (event: MouseEvent) => {
+  event.stopPropagation()
+  if (event.target === event.currentTarget) handleClose()
+}
+
 const handlePublicGroup = () => {
   ElMessage.info('公开群创建暂未开放')
 }
@@ -109,7 +118,11 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div class="group-chat-mask" @click.self="handleClose">
+    <div
+      class="group-chat-mask"
+      @mousedown="handleMaskMouseDown"
+      @click="handleMaskClick"
+    >
       <div class="group-chat-modal" role="dialog" aria-modal="true">
         <div class="group-chat-header">
           <span class="group-chat-title">发起群聊</span>
@@ -253,15 +266,57 @@ onBeforeUnmount(() => {
 }
 
 .group-chat-modal {
-  background: #1c1e26;
+  --gc-bg: #fff;
+  --gc-text: #161823;
+  --gc-text-secondary: #73747b;
+  --gc-text-muted: rgba(22, 24, 35, 0.45);
+  --gc-card-bg: #f7f7f8;
+  --gc-card-hover: #f0f0f2;
+  --gc-card-border: rgba(22, 24, 35, 0.06);
+  --gc-icon-bg: #3a3c49;
+  --gc-box-bg: #f7f7f8;
+  --gc-line: rgba(22, 24, 35, 0.08);
+  --gc-hover: rgba(22, 24, 35, 0.05);
+  --gc-close-bg: rgba(22, 24, 35, 0.08);
+  --gc-close-hover: rgba(22, 24, 35, 0.14);
+  --gc-radio: rgba(22, 24, 35, 0.3);
+  --gc-disabled-bg: #e4e4e6;
+  --gc-disabled-text: rgba(22, 24, 35, 0.34);
+  --gc-avatar-bg: linear-gradient(135deg, #e4e4e6, #cfcfd3);
+  --gc-avatar-text: #5c5d66;
+  --gc-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+
+  background: var(--gc-bg);
   border-radius: 12px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--gc-shadow);
   box-sizing: border-box;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--gc-text);
   font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
   padding: 20px 18px 16px;
   width: 360px;
   max-width: calc(100vw - 32px);
+}
+
+html[dark] .group-chat-modal {
+  --gc-bg: #252632;
+  --gc-text: #e9e9eb;
+  --gc-text-secondary: #787880;
+  --gc-text-muted: rgba(255, 255, 255, 0.42);
+  --gc-card-bg: #2b2d3a;
+  --gc-card-hover: #343645;
+  --gc-card-border: rgba(255, 255, 255, 0.06);
+  --gc-icon-bg: #3a3c49;
+  --gc-box-bg: #1e1f2a;
+  --gc-line: rgba(255, 255, 255, 0.06);
+  --gc-hover: rgba(255, 255, 255, 0.05);
+  --gc-close-bg: rgba(255, 255, 255, 0.12);
+  --gc-close-hover: rgba(255, 255, 255, 0.2);
+  --gc-radio: rgba(255, 255, 255, 0.3);
+  --gc-disabled-bg: #383a46;
+  --gc-disabled-text: rgba(255, 255, 255, 0.38);
+  --gc-avatar-bg: linear-gradient(135deg, #4d5164, #333645);
+  --gc-avatar-text: #e9e9eb;
+  --gc-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
 }
 
 .group-chat-header {
@@ -279,10 +334,10 @@ onBeforeUnmount(() => {
 
 .group-chat-close {
   align-items: center;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--gc-close-bg);
   border: none;
   border-radius: 50%;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--gc-text);
   cursor: pointer;
   display: inline-flex;
   height: 28px;
@@ -291,14 +346,14 @@ onBeforeUnmount(() => {
   width: 28px;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--gc-close-hover);
   }
 }
 
 .public-group-card {
   align-items: center;
-  background: #262834;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: var(--gc-card-bg);
+  border: 1px solid var(--gc-card-border);
   border-radius: 10px;
   color: inherit;
   cursor: pointer;
@@ -310,13 +365,13 @@ onBeforeUnmount(() => {
   width: 100%;
 
   &:hover {
-    background: #2c2e3b;
+    background: var(--gc-card-hover);
   }
 }
 
 .public-group-icon {
   align-items: center;
-  background: #3a3c49;
+  background: var(--gc-icon-bg);
   border-radius: 50%;
   display: inline-flex;
   flex-shrink: 0;
@@ -334,7 +389,7 @@ onBeforeUnmount(() => {
 }
 
 .public-group-name {
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--gc-text);
   font-size: 15px;
   font-weight: 500;
   line-height: 21px;
@@ -342,34 +397,34 @@ onBeforeUnmount(() => {
 }
 
 .public-group-desc {
-  color: rgba(255, 255, 255, 0.45);
+  color: var(--gc-text-muted);
   font-size: 12px;
   line-height: 17px;
 }
 
 .public-group-arrow {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--gc-text-muted);
   flex-shrink: 0;
   margin-left: 8px;
 }
 
 .invite-label {
-  color: rgba(255, 255, 255, 0.42);
+  color: var(--gc-text-muted);
   font-size: 12px;
   line-height: 18px;
   margin: 16px 0 10px 4px;
 }
 
 .contact-box {
-  background: #242632;
+  background: var(--gc-box-bg);
   border-radius: 10px;
   overflow: hidden;
 }
 
 .contact-search {
   align-items: center;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.4);
+  border-bottom: 1px solid var(--gc-line);
+  color: var(--gc-text-muted);
   display: flex;
   gap: 8px;
   height: 44px;
@@ -378,14 +433,14 @@ onBeforeUnmount(() => {
   input {
     background: transparent;
     border: none;
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--gc-text);
     flex: 1;
     font-family: inherit;
     font-size: 14px;
     outline: none;
 
     &::placeholder {
-      color: rgba(255, 255, 255, 0.42);
+      color: var(--gc-text-muted);
     }
   }
 }
@@ -394,7 +449,7 @@ onBeforeUnmount(() => {
   max-height: 292px;
   min-height: 120px;
   overflow-y: auto;
-  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-color: var(--gc-radio) transparent;
   scrollbar-width: thin;
 
   &::-webkit-scrollbar {
@@ -402,14 +457,14 @@ onBeforeUnmount(() => {
   }
 
   &::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.14);
+    background: var(--gc-radio);
     border-radius: 3px;
   }
 }
 
 .contact-state {
   align-items: center;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--gc-text-muted);
   display: flex;
   font-size: 13px;
   justify-content: center;
@@ -434,15 +489,15 @@ onBeforeUnmount(() => {
   width: 100%;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--gc-hover);
   }
 }
 
 .contact-avatar {
   align-items: center;
-  background: linear-gradient(135deg, #4d5164, #333645);
+  background: var(--gc-avatar-bg);
   border-radius: 50%;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--gc-avatar-text);
   display: inline-flex;
   flex-shrink: 0;
   font-size: 15px;
@@ -459,7 +514,7 @@ onBeforeUnmount(() => {
 }
 
 .contact-name {
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--gc-text);
   flex: 1;
   font-size: 14px;
   font-weight: 400;
@@ -472,7 +527,7 @@ onBeforeUnmount(() => {
 
 .contact-radio {
   align-items: center;
-  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border: 1.5px solid var(--gc-radio);
   border-radius: 50%;
   box-sizing: border-box;
   display: inline-flex;
@@ -507,8 +562,8 @@ onBeforeUnmount(() => {
   }
 
   &:disabled {
-    background: #383a46;
-    color: rgba(255, 255, 255, 0.38);
+    background: var(--gc-disabled-bg);
+    color: var(--gc-disabled-text);
     cursor: not-allowed;
   }
 }
