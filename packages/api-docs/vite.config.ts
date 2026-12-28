@@ -1,13 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'path'
-import { apiEditorPlugin } from './server/api-editor'
+import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath } from 'url'
+import { apiEditorPlugin } from './server/api-editor.ts'
+
+const srcDir = fileURLToPath(new URL('./src', import.meta.url))
 
 export default defineConfig({
-  plugins: [react(), apiEditorPlugin()],
+  plugins: [react(), tailwindcss(), apiEditorPlugin()],
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src')
+      '@': srcDir
     }
   },
   server: {
@@ -45,35 +48,22 @@ export default defineConfig({
     outDir: 'dist',
     // 生产环境不生成 sourcemap
     sourcemap: false,
-    // 代码压缩方式
-    minify: 'esbuild',
     // chunk 大小警告限制 (kB)
     chunkSizeWarningLimit: 500,
-    // Rollup 打包配置
-    rollupOptions: {
+    // Vite 8 基于 Rolldown，使用 rolldown 的 codeSplitting.groups 做厂商分包
+    rolldownOptions: {
       output: {
-        // 分包策略
-        manualChunks: {
-          // React 相关
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          // Radix UI 组件
-          'vendor-radix': [
-            '@radix-ui/react-accordion',
-            '@radix-ui/react-collapsible',
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-dropdown-menu',
-            '@radix-ui/react-scroll-area',
-            '@radix-ui/react-select',
-            '@radix-ui/react-tabs',
-            '@radix-ui/react-tooltip'
-          ],
-          // 工具库
-          'vendor-utils': ['clsx', 'tailwind-merge', 'class-variance-authority']
-        },
         // 静态资源文件名格式
         chunkFileNames: 'assets/js/[name]-[hash].js',
         entryFileNames: 'assets/js/[name]-[hash].js',
-        assetFileNames: 'assets/[ext]/[name]-[hash].[ext]'
+        assetFileNames: 'assets/[ext]/[name]-[hash].[ext]',
+        codeSplitting: {
+          groups: [
+            { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler|react-router)/ },
+            { name: 'vendor-radix', test: /node_modules[\\/]@radix-ui/ },
+            { name: 'vendor-utils', test: /node_modules[\\/](clsx|tailwind-merge|class-variance-authority)/ }
+          ]
+        }
       }
     }
   },

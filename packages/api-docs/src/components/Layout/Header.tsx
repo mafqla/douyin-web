@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { Moon, Sun, Search, Github, Download, Upload, FileJson, FileCode } from 'lucide-react'
+import { Moon, Sun, Search, Globe, Download, Upload, FileJson, FileCode } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -173,7 +173,7 @@ export function Header({ onSearch, onImport }: HeaderProps) {
               rel="noopener noreferrer"
               title="GitHub"
             >
-              <Github className="h-5 w-5" />
+              <Globe className="h-5 w-5" />
             </a>
           </Button>
         </div>

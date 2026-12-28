@@ -5,6 +5,9 @@
 import type { Plugin } from 'vite'
 import fs from 'fs'
 import path from 'path'
+import { fileURLToPath } from 'url'
+
+const moduleDir = path.dirname(fileURLToPath(import.meta.url))
 
 interface ApiEditRequest {
   apiId: string
@@ -13,7 +16,7 @@ interface ApiEditRequest {
 }
 
 // 响应示例存储目录
-const EXAMPLE_RESPONSES_DIR = path.resolve(__dirname, '../src/data/example-responses')
+const EXAMPLE_RESPONSES_DIR = path.resolve(moduleDir, '../src/data/example-responses')
 
 interface ApiAddRequest {
   categoryId: string
@@ -287,7 +290,7 @@ export function apiEditorPlugin(): Plugin {
               }
 
               // 其他字段更新 api-registry.ts 文件
-              const registryPath = path.resolve(__dirname, '../src/data/api-registry.ts')
+              const registryPath = path.resolve(moduleDir, '../src/data/api-registry.ts')
               let content = fs.readFileSync(registryPath, 'utf-8')
 
               // 更新内容
@@ -343,7 +346,7 @@ export function apiEditorPlugin(): Plugin {
             try {
               const { categoryId, api } = JSON.parse(body) as ApiAddRequest
 
-              const registryPath = path.resolve(__dirname, '../src/data/api-registry.ts')
+              const registryPath = path.resolve(moduleDir, '../src/data/api-registry.ts')
               let content = fs.readFileSync(registryPath, 'utf-8')
 
               content = addApiToCategory(content, categoryId, api)
@@ -377,7 +380,7 @@ export function apiEditorPlugin(): Plugin {
             try {
               const { apiId } = JSON.parse(body) as ApiDeleteRequest
 
-              const registryPath = path.resolve(__dirname, '../src/data/api-registry.ts')
+              const registryPath = path.resolve(moduleDir, '../src/data/api-registry.ts')
               let content = fs.readFileSync(registryPath, 'utf-8')
 
               content = deleteApiFromRegistry(content, apiId)
