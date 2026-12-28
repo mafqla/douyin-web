@@ -143,7 +143,7 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'getPassportQrcode',
         name: '获取登录二维码',
-        description: '获取抖音网页登录二维码（扫码登录第一步），data.qrcode 为 PNG 的 base64，data.token 用于轮询扫码状态',
+        description: '获取抖音网页登录二维码（扫码登录第一步），使用独立匿名会话（不携带本地已登录 sessionid）；data.qrcode 为 PNG 的 base64，data.token 用于轮询扫码状态，data.expire_time 为二维码过期时间；若 data.is_frontier=true 表示上游返回的是安全校验二维码，不应作为登录二维码展示',
         url: '/aweme/v1/web/passport/web/get_qrcode/',
         method: 'GET',
         params: [
@@ -160,7 +160,8 @@ export const apiRegistry: ApiCategory[] = [
               { name: 'qrcode', type: 'string', description: '二维码 PNG 的 base64' },
               { name: 'token', type: 'string', description: '轮询扫码状态用的 token' },
               { name: 'qrcode_index_url', type: 'string', description: '二维码索引地址' },
-              { name: 'expire_time', type: 'number', description: '二维码过期时间（秒级时间戳）' },
+              { name: 'expire_time', type: 'number', description: '二维码过期时间（秒级时间戳），前端可据此在到期时提示「二维码失效，点击刷新」' },
+              { name: 'is_frontier', type: 'boolean', description: '是否为安全校验二维码（true 时非正常登录二维码）' },
               { name: 'error_code', type: 'number', description: '错误码，0 表示成功' },
               { name: 'description', type: 'string', description: '错误描述' },
               { name: 'copywriting', type: 'string', description: '扫码提示文案（JSON 字符串）' }
@@ -173,7 +174,7 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'checkPassportQrconnect',
         name: '轮询扫码登录状态',
-        description: '使用 get_qrcode 返回的 token 轮询扫码状态（扫码登录第二步）；风险环境下上游可能返回 error_code=4031',
+        description: '使用 get_qrcode 返回的 token 轮询扫码状态（扫码登录第二步），使用独立匿名会话；status 为 expired 时前端展示「二维码失效，点击刷新」；风险环境下上游可能返回 error_code=4031',
         url: '/aweme/v1/web/passport/web/check_qrconnect/',
         method: 'GET',
         params: [
@@ -196,7 +197,7 @@ export const apiRegistry: ApiCategory[] = [
                   { name: 'new', type: 'string', description: '未扫码' },
                   { name: 'scaned', type: 'string', description: '已扫码，等待手机确认' },
                   { name: 'confirmed', type: 'string', description: '已确认登录' },
-                  { name: 'expired', type: 'string', description: '二维码已过期' }
+                  { name: 'expired', type: 'string', description: '二维码已失效（前端提示「二维码失效，点击刷新」）' }
                 ]
               },
               { name: 'error_code', type: 'number', description: '错误码，4031 表示触发上游安全风控' },

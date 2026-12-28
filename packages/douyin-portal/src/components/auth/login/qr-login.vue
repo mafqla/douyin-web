@@ -19,6 +19,7 @@ const helpVisible = ref(false)
 
 let token = ''
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let expireTimer: ReturnType<typeof setTimeout> | null = null
 let polling = false
 let disposed = false
 
@@ -31,6 +32,40 @@ const stopPolling = () => {
   }
 }
 
+const stopExpireTimer = () => {
+  if (expireTimer) {
+    clearTimeout(expireTimer)
+    expireTimer = null
+  }
+}
+
+/**
+ * 根据接口返回的 expire_time（秒级时间戳）在本地兜底过期：
+ * 即使轮询没及时拿到 expired 状态，也会在二维码失效时切换到「二维码失效」遮罩
+ */
+const scheduleExpire = (expireTimeRaw: unknown) => {
+  stopExpireTimer()
+  const expireTime = Number(expireTimeRaw || 0)
+  if (!expireTime) return
+  const delay = expireTime * 1000 - Date.now()
+  if (delay <= 0) {
+    // 仅当时间戳看起来是当前时间附近时才直接判定失效，避免服务端/本地时钟偏差误伤
+    if (delay > -24 * 60 * 60 * 1000) {
+      stopPolling()
+      status.value = 'expired'
+    }
+    return
+  }
+  if (delay > 15 * 60 * 1000) return
+  expireTimer = setTimeout(() => {
+    if (disposed) return
+    if (status.value === 'ready' || status.value === 'scaned') {
+      stopPolling()
+      status.value = 'expired'
+    }
+  }, delay + 500)
+}
+
 const startPolling = () => {
   stopPolling()
   pollTimer = setInterval(checkStatus, POLL_INTERVAL)
@@ -38,6 +73,7 @@ const startPolling = () => {
 
 const fetchQrcode = async () => {
   stopPolling()
+  stopExpireTimer()
   status.value = 'loading'
   errorMessage.value = ''
   qrDataUrl.value = ''
@@ -53,12 +89,17 @@ const fetchQrcode = async () => {
     if (errorCode !== 0) {
       throw new Error(data?.description || `获取二维码失败（${errorCode}）`)
     }
+    // 后端已使用匿名会话获取二维码；若仍返回 is_frontier=true，说明上游下发的是安全校验二维码
+    if (data?.is_frontier) {
+      throw new Error('当前环境触发抖音安全校验，请点击重试或使用验证码登录')
+    }
     qrDataUrl.value = data.qrcode.startsWith('data:')
       ? data.qrcode
       : `data:image/png;base64,${data.qrcode}`
     token = data.token
     status.value = 'ready'
     startPolling()
+    scheduleExpire(data.expire_time)
   } catch (error) {
     if (disposed) return
     console.error('获取登录二维码失败:', error)
@@ -78,19 +119,27 @@ const checkStatus = async () => {
     if (disposed) return
     const data = res?.data ?? {}
     const errorCode = Number(data.error_code ?? 0)
+    const description = String(data.description ?? '')
     if (errorCode !== 0) {
       stopPolling()
+      stopExpireTimer()
+      // 部分上游响应用错误码或描述表示二维码过期
+      if (errorCode === 2 || /过期|失效/.test(description)) {
+        status.value = 'expired'
+        return
+      }
       status.value = 'error'
       // 4031 为抖音上游风控拦截，无法继续轮询
       errorMessage.value =
         errorCode === 4031
           ? '当前环境触发抖音安全校验，请点击重试或使用验证码登录'
-          : data.description || `扫码状态查询失败（${errorCode}）`
+          : description || `扫码状态查询失败（${errorCode}）`
       return
     }
     const qrStatus = String(data.status ?? '').toLowerCase()
     if (qrStatus === 'confirmed') {
       stopPolling()
+      stopExpireTimer()
       status.value = 'confirmed'
       const ok = await store.refreshLoginState()
       if (disposed) return
@@ -103,8 +152,15 @@ const checkStatus = async () => {
       }
     } else if (qrStatus === 'scaned' || qrStatus === 'scanned') {
       if (status.value === 'ready') status.value = 'scaned'
-    } else if (qrStatus === 'expired') {
+    } else if (
+      qrStatus === 'expired' ||
+      qrStatus === 'expire' ||
+      qrStatus === 'timeout' ||
+      qrStatus === 'canceled' ||
+      qrStatus === 'refused'
+    ) {
       stopPolling()
+      stopExpireTimer()
       status.value = 'expired'
     }
   } catch (error) {
@@ -122,6 +178,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   disposed = true
   stopPolling()
+  stopExpireTimer()
 })
 </script>
 <template>
@@ -130,7 +187,10 @@ onBeforeUnmount(() => {
       <img
         v-if="qrDataUrl"
         class="qr-login__img"
-        :class="{ 'is-blur': status !== 'ready' }"
+        :class="{
+          'is-blur': status !== 'ready',
+          'is-expired': status === 'expired'
+        }"
         :src="qrDataUrl"
         alt="抖音登录二维码"
       />
@@ -184,21 +244,105 @@ onBeforeUnmount(() => {
 
       <div
         v-else-if="status === 'expired'"
-        class="qr-login__mask qr-login__mask--action"
+        class="qr-login__mask qr-login__mask--expired"
+        role="button"
+        aria-label="二维码失效，点击刷新"
         @click="fetchQrcode"
       >
-        <p>二维码已过期</p>
-        <p class="qr-login__sub">点击刷新</p>
+        <span class="qr-login__refresh" aria-hidden="true">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+          >
+            <path
+              d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L20 9.5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M20 4.5v5h-5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4 14.5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M4 19.5v-5h5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <p class="qr-login__mask-title">二维码失效</p>
+        <p class="qr-login__mask-action">点击刷新</p>
       </div>
 
       <div
         v-else-if="status === 'error'"
-        class="qr-login__mask qr-login__mask--action"
+        class="qr-login__mask qr-login__mask--action qr-login__mask--error"
+        role="button"
+        :aria-label="
+          qrDataUrl ? '扫码登录暂不可用，点击重试' : '二维码加载失败，点击重试'
+        "
         @click="fetchQrcode"
       >
-        <p>{{ qrDataUrl ? '扫码登录暂不可用' : '二维码加载失败' }}</p>
+        <span class="qr-login__refresh" aria-hidden="true">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+          >
+            <path
+              d="M4.5 12a7.5 7.5 0 0 1 12.8-5.3L20 9.5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M20 4.5v5h-5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3L4 14.5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <path
+              d="M4 19.5v-5h5"
+              stroke="currentColor"
+              stroke-width="2.1"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </span>
+        <p class="qr-login__mask-title">
+          {{ qrDataUrl ? '扫码登录暂不可用' : '二维码加载失败' }}
+        </p>
         <p v-if="errorMessage" class="qr-login__error">{{ errorMessage }}</p>
-        <p class="qr-login__sub">点击重试</p>
+        <p class="qr-login__mask-action">点击重试</p>
       </div>
     </div>
 
@@ -292,6 +436,10 @@ onBeforeUnmount(() => {
     &.is-blur {
       filter: blur(4px);
     }
+
+    &.is-expired {
+      opacity: 0.55;
+    }
   }
 
   &__logo {
@@ -347,11 +495,59 @@ onBeforeUnmount(() => {
     &--action {
       background: rgba(255, 255, 255, 0.94);
       cursor: pointer;
+    }
 
-      &:hover .qr-login__sub {
-        color: #fe2c55;
+    &--expired {
+      justify-content: flex-start;
+      padding-top: 72px;
+      background: rgba(255, 255, 255, 0.72);
+      cursor: pointer;
+
+      .qr-login__mask-title {
+        margin-top: 10px;
+      }
+
+      &:hover .qr-login__mask-action {
+        opacity: 0.7;
       }
     }
+
+    &--error {
+      justify-content: center;
+      gap: 4px;
+      padding: 10px;
+      background: rgba(255, 255, 255, 0.9);
+
+      .qr-login__refresh {
+        margin-bottom: 4px;
+      }
+    }
+  }
+
+  &__refresh {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgb(75, 77, 82);
+    color: #fff;
+  }
+
+  &__mask-title {
+    color: #161823;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  &__mask-action {
+    color: #161823;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
   }
 
   &__icon {

@@ -33,7 +33,7 @@ export interface IPassportQrcodeData {
   expire_time: number
   /** 风控参数 */
   frontier_params?: Record<string, unknown>
-  /** 是否需要身份验证 */
+  /** 是否为安全校验二维码（true 表示非正常登录二维码，不应作为登录二维码展示） */
   is_frontier?: boolean
   /** 二维码 PNG 的 base64（不含 data:image/png;base64, 前缀） */
   qrcode: string
