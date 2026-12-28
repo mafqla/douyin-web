@@ -20,14 +20,28 @@ export interface INoticeListParams {
   notice_group?: NoticeGroup
   /** 每页数量，默认 10 */
   count?: number
-  /** 翻页游标（毫秒时间戳），首次传 0 */
+  /** 翻页游标（秒级时间戳），取上一页最后一条通知的 create_time - 1 */
   min_time?: number
-  /** 翻页游标（毫秒时间戳），首次传 0 */
+  /** 翻页游标（秒级时间戳），加载更早的通知时传上一页最后一条通知的 create_time - 1 */
   max_time?: number
   /** 是否只取新通知，默认 1 */
   is_new_notice?: number
   /** 是否标记为已读，默认 1；传 0 可避免标记已读 */
   is_mark_read?: number
+}
+
+/**
+ * 通知里的用户信息（节选常用字段）
+ */
+export interface INoticeUser {
+  uid?: string
+  sec_uid?: string
+  nickname?: string
+  unique_id?: string
+  avatar_300x300?: { url_list?: string[] }
+  avatar_thumb?: { url_list?: string[] }
+  avatar_168x168?: { url_list?: string[] }
+  [key: string]: unknown
 }
 
 /**
@@ -37,11 +51,21 @@ export interface INoticeItem {
   nid?: number
   nid_str?: string
   notice_id?: string
+  /** 通知类型：31 评论 / 41 点赞 / 33 粉丝 / 9009 弹幕（互动通知） */
   type?: number
-  content?: string
   create_time?: number
-  user?: Record<string, any>
-  aweme?: Record<string, any>
+  has_read?: boolean
+  aweme_id?: string
+  user_id?: number
+  /** 评论类通知（type=31） */
+  comment?: Record<string, any>
+  /** 点赞类通知（type=41） */
+  digg?: Record<string, any>
+  /** 粉丝类通知（type=33） */
+  follow?: Record<string, any>
+  /** 互动通知（弹幕等，type=9009） */
+  interactive_notice?: Record<string, any>
+  general_notice?: Record<string, any>
   [key: string]: unknown
 }
 
@@ -71,11 +95,40 @@ export interface INoticeCountParams {
 }
 
 /**
+ * 单个分组的未读数
+ */
+export interface INoticeCountItem {
+  /** 分组 ID：700 全部 / 401 粉丝 / 601 @我的 / 2 评论 / 3 点赞 / 960、961 弹幕等 */
+  group: number
+  /** 未读条数 */
+  count: number
+  /** 红点数 */
+  dot_count?: number
+  latest_time?: number
+  show_type?: number
+  interactive_show_type?: number
+  [key: string]: unknown
+}
+
+/**
+ * 分组与通知类型的映射
+ */
+export interface INoticeInteractiveGroup {
+  group: number
+  type: number
+}
+
+/**
  * 获取通知未读数响应（各分区未读数）
  */
 export interface INoticeCountRes {
   status_code?: number
   status_msg?: string
+  /** 各分组未读数列表（后端实际返回结构） */
+  notice_count?: INoticeCountItem[]
+  /** 分组与通知类型映射 */
+  interactive_group?: INoticeInteractiveGroup[]
+  /** 兼容旧字段 */
   comment_count?: number
   digg_count?: number
   follower_count?: number

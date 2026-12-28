@@ -2,8 +2,20 @@
 import { ref } from 'vue'
 import { state } from '@/components/header/message-box/index'
 defineProps({
-  title: String
+  title: String,
+  /** 是否显示默认的「暂时没有更多了」 */
+  showNoMore: {
+    type: Boolean,
+    default: true
+  }
 })
+const emit = defineEmits<{
+  (e: 'scroll', event: Event): void
+}>()
+
+const handleScroll = (event: Event) => {
+  emit('scroll', event)
+}
 
 //是否展开
 const isExpand = ref(true)
@@ -11,7 +23,7 @@ const isExpand = ref(true)
 //点击展开
 const handleClick = () => {
   state.expand = !state.expand
-  state.expand ? (state.widthPx = '240px') : (state.widthPx = '72px')
+  state.widthPx = state.expand ? '240px' : '72px'
 }
 </script>
 <template>
@@ -26,10 +38,10 @@ const handleClick = () => {
               </div>
               <slot name="icon" />
             </div>
-            <div class="center" style="padding-bottom: 4px">
+            <div class="center" style="padding-bottom: 4px" @scroll="handleScroll">
               <download-btn v-if="!state.isShow" />
               <slot name="center" />
-              <div class="nomore" v-if="state.expand">暂时没有更多了</div>
+              <div class="nomore" v-if="state.expand && showNoMore">暂时没有更多了</div>
 
               <template v-if="false">
                 <div class="error-page a0rPI9sE">

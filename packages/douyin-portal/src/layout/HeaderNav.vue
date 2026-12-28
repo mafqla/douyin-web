@@ -11,11 +11,23 @@ import {
 } from '@/components/header'
 import { login } from '@/components/auth'
 import { userStore } from '@/stores/user'
+import { noticeStore } from '@/stores/notice'
 //是否登录
 const isLogin: any = ref(false)
 
 const dialogTableVisible: any = ref(false)
 const store = userStore()
+const notice = noticeStore()
+
+/** 通知弹层是否展开 */
+const noticeVisible = ref(false)
+const noticeBoxRef = ref<InstanceType<typeof NotificationBox> | null>(null)
+
+const handleNoticeShow = () => {
+  // 首次展开时组件尚未挂载，由通知组件 onMounted 自行加载
+  noticeBoxRef.value?.refresh()
+  notice.refreshCount()
+}
 
 watchEffect(() => {
   // console.log(store.isLogin())
@@ -23,6 +35,9 @@ watchEffect(() => {
   //关闭登录弹窗
   if (isLogin.value) {
     dialogTableVisible.value = false
+    notice.refreshCount()
+  } else {
+    notice.reset()
   }
 })
 
@@ -84,16 +99,31 @@ const handlePost = () => {
           </div>
 
           <div class="header-right-item">
-            <el-popover :show-arrow="false" placement="bottom-end">
+            <el-popover
+              v-model:visible="noticeVisible"
+              :show-arrow="false"
+              placement="bottom-end"
+              @show="handleNoticeShow"
+            >
               <template #reference>
                 <div class="header-right-item-content">
                   <div class="header-right-item-overplay">
                     <svg-icon class="icon" icon="header-4" />
+                    <span
+                      v-if="notice.unreadTotal > 0"
+                      class="notice-badge"
+                      >{{ notice.unreadTotal > 99 ? '99+' : notice.unreadTotal }}</span
+                    >
                   </div>
                   <p>通知</p>
                 </div>
               </template>
-              <template #default> <notification-box /> </template>
+              <template #default>
+                <notification-box
+                  ref="noticeBoxRef"
+                  @close="noticeVisible = false"
+                />
+              </template>
             </el-popover>
           </div>
 
@@ -284,6 +314,28 @@ const handlePost = () => {
               align-items: center;
               justify-content: center;
               width: 24px;
+              position: relative;
+
+              .notice-badge {
+                position: absolute;
+                top: -5px;
+                right: -9px;
+                min-width: 14px;
+                height: 14px;
+                padding: 0 4px;
+                border-radius: 7px;
+                background: #fe2c55;
+                color: #fff;
+                font-size: 10px;
+                font-weight: 500;
+                line-height: 14px;
+                text-align: center;
+                box-sizing: border-box;
+                pointer-events: none;
+                white-space: nowrap;
+                transform: scale(0.9);
+                transform-origin: top right;
+              }
             }
 
             p {
