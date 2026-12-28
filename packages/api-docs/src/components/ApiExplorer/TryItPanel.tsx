@@ -13,11 +13,15 @@ interface TryItPanelProps {
   api: ApiDefinition
 }
 
-const DEFAULT_BASE_URL = 'https://127.0.0.1:3010'
+const DEFAULT_BASE_URL = 'http://127.0.0.1:3010'
 
 export function TryItPanel({ api }: TryItPanelProps) {
   const [baseUrl, setBaseUrl] = useState(() => {
-    return localStorage.getItem('api-docs-base-url') || DEFAULT_BASE_URL
+    const stored = localStorage.getItem('api-docs-base-url')
+    if (!stored || stored === 'https://127.0.0.1:3010') {
+      return DEFAULT_BASE_URL
+    }
+    return stored
   })
   const [params, setParams] = useState<Record<string, string>>({})
   const { loading, response, execute, reset } = useApiRequest()

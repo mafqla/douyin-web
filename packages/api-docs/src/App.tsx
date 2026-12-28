@@ -13,7 +13,11 @@ function ApiPage() {
   const { apiId } = useParams<{ apiId: string }>()
   const navigate = useNavigate()
   const [customCategories, setCustomCategories] = useState<ApiCategory[]>([])
-  const baseUrl = localStorage.getItem('api-docs-base-url') || 'https://127.0.0.1:3010'
+  const storedBaseUrl = localStorage.getItem('api-docs-base-url')
+  const baseUrl =
+    !storedBaseUrl || storedBaseUrl === 'https://127.0.0.1:3010'
+      ? 'http://127.0.0.1:3010'
+      : storedBaseUrl
 
   // 合并内置和导入的 API
   const allCategories = [...apiRegistry, ...customCategories]
