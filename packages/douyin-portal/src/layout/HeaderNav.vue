@@ -150,9 +150,28 @@ const handlePost = () => {
               <template #reference>
                 <div class="header-right-item-content">
                   <div class="header-right-item-overplay">
-                    <svg-icon class="icon" icon="header-5" />
+                    <svg
+                      class="icon message-icon"
+                      width="24"
+                      height="24"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                    >
+                      <path
+                        d="M21.5 3.5L2.8 10.5l6.7 2.6 2.6 6.7 9.4-16.3z"
+                        stroke="currentColor"
+                        stroke-width="1.7"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="M9.5 13.1l5.2-4.8"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
                   </div>
-                  <p>私信</p>
+                  <p>消息</p>
                 </div>
               </template>
               <template #default>
@@ -379,6 +398,13 @@ const handlePost = () => {
               }
             }
 
+            .message-icon {
+              path {
+                fill: none !important;
+                stroke: var(--color-text-t3);
+              }
+            }
+
             & .icon {
               width: 24px;
               height: 24px;
@@ -406,6 +432,10 @@ const handlePost = () => {
                 path {
                   fill: var(--color-text-t0) !important;
                 }
+              }
+
+              .message-icon path {
+                stroke: var(--color-text-t0);
               }
             }
           }
