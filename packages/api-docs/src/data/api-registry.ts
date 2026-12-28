@@ -2,8 +2,9 @@ import type { ApiCategory } from '@/types/api'
 
 /**
  * 抖音 API 注册表
- * 基于 douyin-api 全部路由 + douyin-portal 的 API 定义整理
- * 默认前缀为 /aweme/v1/web，精选页瀑布流使用 /aweme/v2/web
+ * 与 douyin-api 的 docs/API.md（2026-12-28 版本）及 api/ 下实际路由逐条对齐
+ * 默认前缀为 /aweme/v1/web，精选页瀑布流使用 /aweme/v2/web，直播关注 Feed 无前缀
+ * 必填标记以后端代码是否强制校验为准，后端有默认值的参数在描述中注明默认值
  */
 export const apiRegistry: ApiCategory[] = [
   {
@@ -15,12 +16,12 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'homeFeed',
         name: '获取首页视频流',
-        description: '获取精选页瀑布流视频数据，支持分页和分类筛选（蓝图同时挂载 /aweme/v2/web 前缀）',
-        url: '/aweme/v2/web/module/feed/',
+        description: '获取精选页瀑布流视频数据，支持分页和分类筛选；同时挂载 /aweme/v2/web/module/feed/',
+        url: '/aweme/v1/web/module/feed/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '获取数量', example: '10' },
-          { name: 'refresh_index', type: 'number', required: true, description: '刷新索引，用于分页', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '获取数量，后端默认 20', example: '20' },
+          { name: 'refresh_index', type: 'number', required: false, description: '刷新索引，后端默认 1，首次传 1', example: '1' },
           {
             name: 'tag_id',
             type: 'string',
@@ -45,8 +46,10 @@ export const apiRegistry: ApiCategory[] = [
               { label: '美妆穿搭', value: '300222' }
             ]
           },
-          { name: 'presented_ids', type: 'string', required: false, description: '已展示过的视频 ID 列表', example: '' },
-          { name: 'filter_gids', type: 'string', required: false, description: '需要过滤的视频 ID', example: '' }
+          { name: 'presented_ids', type: 'string', required: false, description: '已展示过的视频 ID 列表，默认空', example: '' },
+          { name: 'filter_gids', type: 'string', required: false, description: '需要过滤的视频 ID，默认空', example: '' },
+          { name: 'is_active_tab', type: 'boolean', required: false, description: '是否当前激活标签页，后端默认 false', example: 'false' },
+          { name: 'active_id', type: 'string', required: false, description: '当前激活的频道 / 标签 ID，默认空', example: '' }
         ],
         responseType: 'IhomeFeedRes',
         responseFields: [
@@ -101,12 +104,11 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'getRecommendFeed',
         name: '获取推荐页视频',
-        description: '获取推荐页视频流数据',
+        description: '获取推荐页视频流，后端固定传 refresh_index=2',
         url: '/aweme/v1/web/tab/feed/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '获取数量', example: '10' },
-          { name: 'refresh_index', type: 'number', required: true, description: '刷新索引', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '获取数量，建议 6~10', example: '10' }
         ],
         responseType: 'IrecommendFeedRes',
         responseFields: [
@@ -118,12 +120,12 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'getTabFeedCompat',
         name: '获取推荐页视频（兼容旧路径）',
-        description: '与 /tab/feed/ 等价的兼容路径',
+        description: '兼容路径 /web/tab/feed/，实际请求上游 /aweme/v1/web/tab/feed/',
         url: '/aweme/v1/web/web/tab/feed/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '获取数量', example: '10' },
-          { name: 'refresh_index', type: 'number', required: true, description: '刷新索引', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '获取数量', example: '10' },
+          { name: 'refresh_index', type: 'number', required: false, description: '刷新索引', example: '1' }
         ],
         responseType: 'IrecommendFeedRes',
         responseFields: [
@@ -169,7 +171,8 @@ export const apiRegistry: ApiCategory[] = [
           }
         ],
         auth: 'none',
-        tags: ['登录']
+        tags: ['登录'],
+        remark: '同时提供无前缀别名 /passport/web/get_qrcode/；若 data.is_frontier=true 说明上游返回安全校验二维码，不应展示为登录二维码'
       },
       {
         id: 'checkPassportQrconnect',
@@ -368,7 +371,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/notice/detail/',
         method: 'GET',
         params: [
-          { name: 'notice_id_str', type: 'string', required: true, description: '通知 ID（取自通知列表的 nid_str）', example: '1234567890' }
+          { name: 'notice_id_str', type: 'string', required: true, description: '通知 ID（取自通知列表的 nid_str）', example: '1234567890' },
+          { name: 'notice_id', type: 'string', required: false, description: 'notice_id_str 的兼容别名', example: '1234567890' }
         ],
         responseType: 'INoticeDetailRes',
         responseFields: [
@@ -389,6 +393,8 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'notice_id', type: 'string', required: true, description: '点赞通知 ID（注意参数名是 notice_id，不是 notice_id_str）', example: '1234567890' },
+          { name: 'is_new_notice', type: 'number', required: false, description: '是否只取新通知，默认 1', example: '1' },
+          { name: 'is_mark_read', type: 'number', required: false, description: '是否标记已读，默认 1；传 0 不标记', example: '0' },
           { name: 'count', type: 'number', required: false, description: '每页数量，默认 20', example: '20' },
           { name: 'max_time', type: 'number', required: false, description: '翻页游标，首次传 0', example: '0' },
           { name: 'min_time', type: 'number', required: false, description: '翻页游标，首次传 0', example: '0' }
@@ -490,18 +496,19 @@ export const apiRegistry: ApiCategory[] = [
         responseType: 'searchSuggestResponse',
         responseFields: [
           { name: 'suggest_words', type: 'array', description: '推荐词列表' }
-        ]
+        ],
+        remark: 'query 为空时只按 from_group_id 返回推荐词，后端固定传 business_id=30068'
       },
       {
         id: 'getSearchSug',
         name: '搜索建议',
-        description: '根据关键词获取搜索建议列表',
+        description: '根据关键词获取搜索建议列表（source / from_group_id 由后端固定，传参不生效）',
         url: '/aweme/v1/web/search/sug/',
         method: 'GET',
         params: [
           { name: 'keyword', type: 'string', required: true, description: '搜索关键词', example: '抖音' },
-          { name: 'source', type: 'string', required: false, description: '来源，默认 aweme_video_web', example: 'aweme_video_web' },
-          { name: 'from_group_id', type: 'string', required: false, description: '来源分组ID', example: '7585517202867047720' }
+          { name: 'source', type: 'string', required: false, description: '来源（后端固定 aweme_video_web，忽略传参）', example: 'aweme_video_web', deprecated: true },
+          { name: 'from_group_id', type: 'string', required: false, description: '来源分组 ID（后端固定 7585517202867047720，忽略传参）', example: '7585517202867047720', deprecated: true }
         ],
         responseType: 'ISearchSugRes',
         responseFields: [
@@ -545,9 +552,10 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/hot/search/video/list/',
         method: 'GET',
         params: [
-          { name: 'keyword', type: 'string', required: false, description: '热搜词', example: '' },
+          { name: 'keyword', type: 'string', required: false, description: '热搜词（keyword 与 sentence_id 至少传一个）', example: '' },
           { name: 'sentence_id', type: 'string', required: false, description: '热搜词 sentence_id（来自热搜列表）', example: '' },
           { name: 'cursor', type: 'number', required: false, description: '游标，默认 0', example: '0' },
+          { name: 'offset', type: 'number', required: false, description: '偏移量，默认取 cursor', example: '0' },
           { name: 'count', type: 'number', required: false, description: '数量，默认 10', example: '10' }
         ],
         responseType: 'ICommonRes',
@@ -686,7 +694,7 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'aweme_id', type: 'string', required: true, description: '视频ID', example: '7123456789012345678' },
-          { name: 'count', type: 'string', required: true, description: '获取数量', example: '20' },
+          { name: 'count', type: 'string', required: false, description: '获取数量，首次建议 20', example: '20' },
           { name: 'filterGids', type: 'string', required: false, description: '过滤的视频ID（逗号分隔）', example: '' },
           { name: 'refresh_index', type: 'string', required: false, description: '刷新索引，首次传 1', example: '1' }
         ],
@@ -730,8 +738,8 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'aweme_id', type: 'string', required: true, description: '视频ID', example: '7123456789012345678' },
-          { name: 'cursor', type: 'number', required: true, description: '分页游标', example: '0' },
-          { name: 'count', type: 'number', required: true, description: '每页数量', example: '20' }
+          { name: 'cursor', type: 'number', required: false, description: '分页游标，首次 0，之后取上次 count 累计值', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '每页数量，建议 20', example: '20' }
         ],
         responseType: 'ICommentListRes',
         responseFields: [
@@ -762,8 +770,8 @@ export const apiRegistry: ApiCategory[] = [
         params: [
           { name: 'item_id', type: 'string', required: true, description: '视频ID', example: '7123456789012345678' },
           { name: 'comment_id', type: 'string', required: true, description: '评论ID', example: '7123456789012345678' },
-          { name: 'cursor', type: 'number', required: true, description: '分页游标', example: '0' },
-          { name: 'count', type: 'number', required: true, description: '每页数量', example: '20' }
+          { name: 'cursor', type: 'number', required: false, description: '分页游标，首次 0', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '每页数量，建议 10', example: '10' }
         ],
         responseType: 'ICommentReplyRes',
         responseFields: [
@@ -919,7 +927,8 @@ export const apiRegistry: ApiCategory[] = [
           { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' }
         ],
         responseType: 'IUserDetailRes',
-        responseFields: [{ name: 'user', type: 'object', description: '用户信息' }]
+        responseFields: [{ name: 'user', type: 'object', description: '用户信息' }],
+        remark: '走 www-hj.douyin.com 并自动补齐 bd-ticket-guard-* 请求头，避免 www 域名风控返回 {}'
       },
       {
         id: 'getSocialCount',
@@ -965,10 +974,23 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/user/following/list/',
         method: 'GET',
         params: [
-          { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'offset', type: 'number', required: false, description: '偏移量', example: '0' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'source_type', type: 'number', required: false, description: '来源类型', example: '1' },
+          { name: 'sec_user_id', type: 'string', required: false, description: '用户加密ID（与 user_id 二选一）', example: 'MS4wLjABAAAA...' },
+          { name: 'user_id', type: 'string', required: false, description: '用户数字 ID（与 sec_user_id 二选一）', example: '1234567890' },
+          { name: 'offset', type: 'number', required: false, description: '偏移量，首次 0', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          {
+            name: 'source_type',
+            type: 'number',
+            required: false,
+            description: '排序来源',
+            example: '1',
+            enum: [
+              { label: '最近关注', value: '1' },
+              { label: '最早关注', value: '3' },
+              { label: '综合排序', value: '4' }
+            ]
+          },
+          { name: 'is_top', type: 'number', required: false, description: '是否置顶显示，0 / 1', example: '0' },
           { name: 'min_time', type: 'number', required: false, description: '最小时间', example: '0' },
           { name: 'max_time', type: 'number', required: false, description: '最大时间', example: '0' }
         ],
@@ -986,10 +1008,11 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/user/follower/list/',
         method: 'GET',
         params: [
-          { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'offset', type: 'number', required: false, description: '偏移量', example: '0' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'source_type', type: 'number', required: false, description: '来源类型', example: '1' },
+          { name: 'sec_user_id', type: 'string', required: false, description: '用户加密ID（与 user_id 二选一）', example: 'MS4wLjABAAAA...' },
+          { name: 'user_id', type: 'string', required: false, description: '用户数字 ID（与 sec_user_id 二选一）', example: '1234567890' },
+          { name: 'offset', type: 'number', required: false, description: '偏移量，首次 0', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          { name: 'source_type', type: 'number', required: false, description: '来源类型，后端固定 is_top=1', example: '1' },
           { name: 'min_time', type: 'number', required: false, description: '最小时间', example: '0' },
           { name: 'max_time', type: 'number', required: false, description: '最大时间', example: '0' }
         ],
@@ -1046,10 +1069,14 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'max_cursor', type: 'number', required: false, description: '最大游标', example: '0' },
-          { name: 'need_time_list', type: 'number', required: false, description: '是否需要时间列表', example: '0' },
-          { name: 'locate_query', type: 'boolean', required: false, description: '是否定位查询', example: 'false' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18', example: '18' },
+          { name: 'max_cursor', type: 'number', required: false, description: '向下分页游标，首次 0', example: '0' },
+          { name: 'locate_item_id', type: 'string', required: false, description: '定位的视频 ID（需要定位到某个作品时传）', example: '' },
+          { name: 'locate_item_cursor', type: 'number', required: false, description: '定位作品的游标', example: '0' },
+          { name: 'locate_query', type: 'boolean', required: false, description: '是否定位查询，默认 false', example: 'false' },
+          { name: 'need_time_list', type: 'number', required: false, description: '是否需要时间列表，0 / 1', example: '0' },
+          { name: 'forward_anchor_cursor', type: 'string', required: false, description: '向上翻页锚点游标', example: '' },
+          { name: 'forward_end_cursor', type: 'string', required: false, description: '向上翻页结束游标（传上次返回的 max_cursor）', example: '' }
         ],
         responseType: 'IUserPostRes',
         responseFields: [
@@ -1066,9 +1093,9 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'max_cursor', type: 'number', required: false, description: '最大游标', example: '0' },
-          { name: 'min_cursor', type: 'number', required: false, description: '最小游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，默认 18', example: '18' },
+          { name: 'max_cursor', type: 'number', required: false, description: '最大游标，默认 0', example: '0' },
+          { name: 'min_cursor', type: 'number', required: false, description: '最小游标，默认 0', example: '0' }
         ],
         responseType: 'IUserLikeRes',
         responseFields: [
@@ -1085,8 +1112,9 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'cursor', type: 'string', required: false, description: '游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          { name: 'cursor', type: 'string', required: false, description: '游标，首次 0', example: '0' },
+          { name: 'list_scene', type: 'string', required: false, description: '列表场景，例如 favorite_tab', example: '' }
         ],
         responseType: 'IMixListRes',
         responseFields: [
@@ -1155,11 +1183,11 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'max_cursor', type: 'number', required: false, description: '最大游标', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '数量，默认 10', example: '10' },
+          { name: 'max_cursor', type: 'number', required: false, description: '最大游标，默认 0', example: '0' },
           { name: 'locate_item_id', type: 'string', required: false, description: '定位视频ID', example: '' },
           { name: 'locate_item_cursor', type: 'number', required: false, description: '定位游标', example: '0' },
-          { name: 'locate_query', type: 'boolean', required: false, description: '是否定位查询', example: 'false' }
+          { name: 'locate_query', type: 'boolean', required: false, description: '是否定位查询，默认 true', example: 'true' }
         ],
         responseType: 'IUserPostRes',
         responseFields: [
@@ -1190,16 +1218,34 @@ export const apiRegistry: ApiCategory[] = [
       {
         id: 'getUserHomeSearch',
         name: '用户主页搜索',
-        description: '在用户主页内搜索作品',
+        description: '在用户主页 / 收藏 / 喜欢等场景内搜索作品，from_user 传目标用户的 sec_uid',
         url: '/aweme/v1/web/home/search/item/',
         method: 'GET',
         params: [
-          { name: 'sec_user_id', type: 'string', required: true, description: '用户加密ID', example: 'MS4wLjABAAAA...' },
-          { name: 'keyword', type: 'string', required: true, description: '搜索关键词', example: '' },
-          { name: 'search_channel', type: 'string', required: false, description: '搜索渠道', example: 'aweme_user_web' },
-          { name: 'from_user', type: 'string', required: false, description: '来源用户', example: '' },
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'cursor', type: 'number', required: false, description: '游标', example: '0' }
+          {
+            name: 'search_channel',
+            type: 'string',
+            required: false,
+            description: '搜索渠道',
+            example: 'aweme_personal_home_video',
+            enum: [
+              { label: '个人主页作品', value: 'aweme_personal_home_video' },
+              { label: '收藏作品', value: 'aweme_collect_video' },
+              { label: '喜欢作品', value: 'aweme_favorite_video' },
+              { label: '观看过作品', value: 'aweme_viewed_video' }
+            ]
+          },
+          { name: 'search_source', type: 'string', required: false, description: '搜索来源', example: 'normal_search' },
+          { name: 'search_scene', type: 'string', required: false, description: '搜索场景', example: 'personal_homepage' },
+          { name: 'sort_type', type: 'number', required: false, description: '排序类型，默认 0 综合排序', example: '0' },
+          { name: 'keyword', type: 'string', required: false, description: '搜索关键词', example: '' },
+          { name: 'from_user', type: 'string', required: false, description: '搜索范围所属用户 sec_uid', example: 'MS4wLjABAAAA...' },
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          { name: 'offset', type: 'number', required: false, description: '偏移量，首次 0', example: '0' },
+          { name: 'publish_time', type: 'number', required: false, description: '发布时间筛选，0 不限', example: '0' },
+          { name: 'is_filter_search', type: 'number', required: false, description: '是否启用筛选，0 / 1', example: '0' },
+          { name: 'query_correct_type', type: 'number', required: false, description: '是否纠错，默认 1', example: '1' },
+          { name: 'enable_history', type: 'string', required: false, description: '是否记录搜索历史', example: 'enable_history' }
         ],
         responseType: 'IUserHomeSearchRes',
         responseFields: [
@@ -1246,8 +1292,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/collects/list/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'string', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18', example: '18' },
+          { name: 'cursor', type: 'string', required: false, description: '分页游标，首次 0', example: '0' }
         ],
         responseType: 'IUserCollectsListRes',
         responseFields: [
@@ -1274,8 +1320,8 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'collects_id', type: 'string', required: true, description: '收藏夹ID', example: '7123456789012345678' },
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'string', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18', example: '18' },
+          { name: 'cursor', type: 'string', required: false, description: '分页游标，首次 0', example: '0' }
         ],
         responseType: 'IUserCollectFloderDetail',
         responseFields: [
@@ -1292,8 +1338,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/aweme/listcollection/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'number', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18（请求以 body 提交）', example: '18' },
+          { name: 'cursor', type: 'number', required: false, description: '分页游标，首次 0（请求以 body 提交）', example: '0' }
         ],
         responseType: 'IUserCollectVideo',
         responseFields: [
@@ -1310,8 +1356,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/music/listcollection/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'number', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18', example: '18' },
+          { name: 'cursor', type: 'number', required: false, description: '分页游标，首次 0', example: '0' }
         ],
         responseType: 'IUserCollectMusicRes',
         responseFields: [
@@ -1338,8 +1384,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/mix/listcollection/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'string', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 18', example: '18' },
+          { name: 'cursor', type: 'string', required: false, description: '分页游标，首次 0', example: '0' }
         ],
         responseType: 'IMixListRes',
         responseFields: [
@@ -1485,8 +1531,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/history/read/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'max_cursor', type: 'number', required: true, description: '分页游标', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          { name: 'max_cursor', type: 'number', required: false, description: '分页游标，首次 0', example: '0' },
           {
             name: 'status',
             type: 'number',
@@ -1544,8 +1590,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/lvideo/query/history/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: true, description: '数量', example: '20' },
-          { name: 'cursor', type: 'number', required: true, description: '分页游标', example: '0' }
+          { name: 'count', type: 'number', required: false, description: '数量，建议 20', example: '20' },
+          { name: 'cursor', type: 'number', required: false, description: '分页游标，首次 0', example: '0' }
         ],
         responseType: 'IVsRecordRes',
         responseFields: [
@@ -1562,7 +1608,7 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/webcast/feed/',
         method: 'GET',
         params: [
-          { name: 'max_time', type: 'number', required: true, description: '时间戳', example: '0' }
+          { name: 'max_time', type: 'number', required: false, description: '时间戳，首次 0（后端额外固定 live_id / source_key=drawer_hot_live_history）', example: '0' }
         ],
         responseType: 'ILiveRecordRes',
         responseFields: [
@@ -1578,8 +1624,8 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/view/user/visited/list/',
         method: 'GET',
         params: [
-          { name: 'count', type: 'number', required: false, description: '数量', example: '20' },
-          { name: 'cursor', type: 'string', required: false, description: '游标', example: '' }
+          { name: 'count', type: 'number', required: false, description: '数量，默认 20', example: '20' },
+          { name: 'cursor', type: 'string', required: false, description: '游标；首次必须为空字符串，后端会把 0 / 空值统一转为空串', example: '' }
         ],
         responseType: 'IUserVisitedListRes',
         responseFields: [
@@ -1771,10 +1817,10 @@ export const apiRegistry: ApiCategory[] = [
         url: '/aweme/v1/web/fancy/qrcode/info/',
         method: 'GET',
         params: [
-          { name: 'app_name', type: 'string', required: true, description: '应用名称', example: 'douyin' },
-          { name: 'schema_type', type: 'string', required: false, description: 'schema 类型，例如 4', example: '4' },
-          { name: 'object_id', type: 'string', required: false, description: '对象 ID（如用户短 ID）', example: '75389470922' },
-          { name: 'qrcode_type', type: 'string', required: false, description: '二维码类型，例如 1', example: '1' }
+          { name: 'app_name', type: 'string', required: true, description: '应用名称，通常 aweme', example: 'aweme', location: 'query' },
+          { name: 'schema_type', type: 'string', required: false, description: 'schema 类型，例如 4（随请求体提交）', example: '4', location: 'body' },
+          { name: 'object_id', type: 'string', required: false, description: '对象 ID（如用户短 ID，随请求体提交）', example: '75389470922', location: 'body' },
+          { name: 'qrcode_type', type: 'string', required: false, description: '二维码类型，例如 1（随请求体提交）', example: '1', location: 'body' }
         ],
         responseType: 'IQrcodeRes',
         responseFields: [
@@ -1790,7 +1836,7 @@ export const apiRegistry: ApiCategory[] = [
         method: 'GET',
         params: [
           { name: 'count', type: 'number', required: false, description: '数量', example: '50' },
-          { name: 'max_time', type: 'number', required: false, description: '最大时间', example: '' },
+          { name: 'max_time', type: 'number', required: false, description: '最大时间', example: '0' },
           { name: 'min_time', type: 'number', required: false, description: '最小时间', example: '1550248238' }
         ],
         responseType: 'IImRelationRes',
@@ -1836,6 +1882,204 @@ export const apiRegistry: ApiCategory[] = [
           },
           { name: 'has_more', type: 'boolean', description: '是否有更多' },
           { name: 'cursor', type: 'number', description: '下一页游标' }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'im',
+    name: '私信（IM）',
+    description: '获取私信会话列表、聊天历史消息、发送消息、发起群聊联系人，以及发起单聊（创建会话）',
+    icon: 'ChatDotRound',
+    apis: [
+      {
+        id: 'imConversations',
+        name: '获取私信会话列表',
+        description: '通过抖音 IM protobuf 接口获取当前登录账号的私信会话列表，并补齐对方昵称与头像',
+        url: '/aweme/v1/web/im/conversations/',
+        method: 'GET',
+        params: [
+          { name: 'count', type: 'number', required: false, description: '返回数量，后端默认 50，最大 100', example: '50' },
+          { name: 'cursor_us', type: 'string', required: false, description: '初始化游标（微秒时间戳），不传时后端使用当前时间', example: '' }
+        ],
+        responseType: 'IImConversationsRes',
+        responseFields: [
+          { name: 'status_code', type: 'number', description: '状态码，0 成功，8 未登录' },
+          { name: 'status_msg', type: 'string', description: '状态信息' },
+          { name: 'self_uid', type: 'string', description: '当前登录账号 uid' },
+          {
+            name: 'conversations',
+            type: 'array',
+            description: '会话列表',
+            children: [
+              { name: 'conversation_id', type: 'string', description: '会话 ID' },
+              { name: 'conversation_short_id', type: 'string', description: '会话短 ID' },
+              { name: 'conversation_type', type: 'number', description: '会话类型，1 单聊' },
+              { name: 'peer_uid', type: 'string', description: '对方用户 uid' },
+              { name: 'peer_sec_uid', type: 'string', description: '对方用户 sec_uid' },
+              { name: 'ticket', type: 'string', description: '会话票据' },
+              { name: 'is_self', type: 'boolean', description: '是否为与自己的会话（自聊）' },
+              { name: 'remark_name', type: 'string', description: '对方备注名，优先作为展示昵称' },
+              { name: 'nickname', type: 'string', description: '对方昵称（备注名优先；自聊时为空）' },
+              { name: 'avatar', type: 'string', description: '对方头像 URL' },
+              { name: 'unique_id', type: 'string', description: '对方抖音号' },
+              { name: 'last_message', type: 'string', description: '最后一条消息预览' },
+              { name: 'last_msg_type', type: 'number', description: '最后一条消息类型' },
+              { name: 'last_time', type: 'number', description: '最后一条消息时间（秒级时间戳）' },
+              { name: 'unread_count', type: 'number', description: '未读数' }
+            ]
+          },
+          { name: 'has_more', type: 'boolean', description: '是否有更多会话' }
+        ]
+      },
+      {
+        id: 'imMessages',
+        name: '获取会话历史消息',
+        description: '通过抖音 IM protobuf 接口按会话拉取历史消息，返回最新一页并通过 next_cursor 向前翻页',
+        url: '/aweme/v1/web/im/messages/',
+        method: 'GET',
+        params: [
+          { name: 'conversation_id', type: 'string', required: true, description: '会话 ID', example: '0:1:88357587132:2947163313406381' },
+          { name: 'conversation_short_id', type: 'string', required: true, description: '会话短 ID（可能超出 JS 安全整数，按字符串传）', example: '7326524521693971007' },
+          { name: 'conversation_type', type: 'number', required: false, description: '会话类型，默认 1 单聊', example: '1' },
+          { name: 'cursor', type: 'string', required: false, description: '翻页游标，0 表示最新一页；加载更早消息时传上一页 next_cursor', example: '0' },
+          { name: 'count', type: 'number', required: false, description: '每页数量，默认 50，最大 100', example: '50' }
+        ],
+        responseType: 'IImMessagesRes',
+        responseFields: [
+          { name: 'status_code', type: 'number', description: '状态码，0 成功，8 未登录' },
+          { name: 'status_msg', type: 'string', description: '状态信息' },
+          { name: 'self_uid', type: 'string', description: '当前登录账号 uid' },
+          { name: 'conversation_id', type: 'string', description: '会话 ID' },
+          {
+            name: 'messages',
+            type: 'array',
+            description: '消息列表（按时间正序，包含文本、表情、图片、分享视频等可展示类型）',
+            children: [
+              { name: 'message_id', type: 'string', description: '服务端消息 ID' },
+              { name: 'index', type: 'string', description: '消息索引（字符串，避免精度丢失）' },
+              { name: 'seq', type: 'number', description: '会话内消息序号' },
+              { name: 'msg_type', type: 'number', description: '消息类型：5 表情、7 文本、8 分享视频卡片、17 动态表情、27 图片、39/77 分享卡片' },
+              { name: 'sender_uid', type: 'string', description: '发送者 uid' },
+              { name: 'sender_sec_uid', type: 'string', description: '发送者 sec_uid' },
+              { name: 'text', type: 'string', description: '文本内容或非文本消息占位预览' },
+              { name: 'content', type: 'string', description: '原始消息内容 JSON 字符串' },
+              {
+                name: 'card',
+                type: 'object',
+                description: '分享视频 / 图文卡片信息',
+                children: [
+                  { name: 'item_id', type: 'string', description: '作品 ID' },
+                  { name: 'title', type: 'string', description: '作品标题' },
+                  { name: 'author', type: 'string', description: '作者昵称' },
+                  { name: 'cover', type: 'string', description: '封面图 URL' },
+                  { name: 'avatar', type: 'string', description: '作者头像 URL' },
+                  { name: 'author_sec_uid', type: 'string', description: '作者 sec_uid' }
+                ]
+              },
+              { name: 'image', type: 'string', description: '图片消息 URL' },
+              { name: 'create_time', type: 'number', description: '消息时间（秒级时间戳）' },
+              { name: 'is_self', type: 'boolean', description: '是否为自己发送' }
+            ]
+          },
+          { name: 'next_cursor', type: 'string', description: '向前翻页游标，传给下一次请求的 cursor' },
+          { name: 'has_more', type: 'boolean', description: '是否还有更早消息' }
+        ]
+      },
+      {
+        id: 'imMessageSend',
+        name: '发送私信文本消息',
+        description: '向指定会话发送文本消息（⚠️ 真实写操作，谨慎调用）',
+        url: '/aweme/v1/web/im/message/send/',
+        method: 'POST',
+        params: [
+          { name: 'conversation_id', type: 'string', required: true, description: '会话 ID' },
+          { name: 'conversation_short_id', type: 'string', required: true, description: '会话短 ID（按字符串传）' },
+          { name: 'conversation_type', type: 'number', required: false, description: '会话类型，默认 1 单聊' },
+          { name: 'ticket', type: 'string', required: false, description: '会话票据，可从会话列表获取' },
+          { name: 'text', type: 'string', required: true, description: '文本内容，去除首尾空白后不能为空，最多 1000 字' }
+        ],
+        responseType: 'IImSendMessageRes',
+        responseFields: [
+          { name: 'status_code', type: 'number', description: '状态码，0 成功，8 未登录' },
+          { name: 'status_msg', type: 'string', description: '状态信息' },
+          {
+            name: 'message',
+            type: 'object',
+            description: '发送成功后本地构造的消息对象，可用于前端立即追加展示',
+            children: [
+              { name: 'message_id', type: 'string', description: '消息 ID' },
+              { name: 'index', type: 'string', description: '消息索引' },
+              { name: 'seq', type: 'number', description: '会话内消息序号' },
+              { name: 'msg_type', type: 'number', description: '消息类型，文本为 7' },
+              { name: 'sender_uid', type: 'string', description: '发送者 uid（当前账号）' },
+              { name: 'sender_sec_uid', type: 'string', description: '发送者 sec_uid' },
+              { name: 'text', type: 'string', description: '文本内容' },
+              { name: 'create_time', type: 'number', description: '消息时间（秒级时间戳）' },
+              { name: 'is_self', type: 'boolean', description: '是否为自己发送，固定为 true' }
+            ]
+          }
+        ]
+      },
+      {
+        id: 'imContacts',
+        name: '获取发起群聊联系人',
+        description: '获取当前账号关注列表中的用户，用于发起群聊弹窗选择联系人，支持昵称 / 抖音号搜索',
+        url: '/aweme/v1/web/im/contacts/',
+        method: 'GET',
+        params: [
+          { name: 'count', type: 'number', required: false, description: '返回数量，后端默认 50，最大 100', example: '50' },
+          { name: 'keyword', type: 'string', required: false, description: '按昵称 / 抖音号 / 短 ID 搜索', example: '' },
+          { name: 'max_time', type: 'string', required: false, description: '翻页游标（最大时间戳），默认 0', example: '0' },
+          { name: 'min_time', type: 'string', required: false, description: '翻页游标（最小时间戳），默认 0', example: '0' }
+        ],
+        responseType: 'IImContactsRes',
+        responseFields: [
+          { name: 'status_code', type: 'number', description: '状态码，0 成功，8 未登录' },
+          { name: 'status_msg', type: 'string', description: '状态信息' },
+          {
+            name: 'users',
+            type: 'array',
+            description: '联系人列表',
+            children: [
+              { name: 'uid', type: 'string', description: '用户 uid' },
+              { name: 'sec_uid', type: 'string', description: '用户 sec_uid' },
+              { name: 'nickname', type: 'string', description: '用户昵称' },
+              { name: 'avatar', type: 'string', description: '头像 URL' },
+              { name: 'unique_id', type: 'string', description: '抖音号' },
+              { name: 'short_id', type: 'string', description: '短 ID' },
+              { name: 'follow_status', type: 'number', description: '关注状态' },
+              { name: 'follower_status', type: 'number', description: '粉丝状态' }
+            ]
+          },
+          { name: 'has_more', type: 'boolean', description: '是否有更多联系人' },
+          { name: 'max_time', type: 'number', description: '下一页翻页游标' }
+        ]
+      },
+      {
+        id: 'imConversationCreate',
+        name: '发起单聊（创建会话）',
+        description: '根据目标用户 uid 创建单聊会话（⚠️ 写操作，谨慎调用）',
+        url: '/aweme/v1/web/im/conversation/create/',
+        method: 'POST',
+        params: [
+          { name: 'to_user_id', type: 'string', required: true, description: '目标用户 uid' }
+        ],
+        responseType: 'IImCreateConversationRes',
+        responseFields: [
+          { name: 'status_code', type: 'number', description: '状态码，0 成功，8 未登录' },
+          { name: 'status_msg', type: 'string', description: '状态信息' },
+          {
+            name: 'conversation',
+            type: 'object',
+            description: '创建成功的会话信息',
+            children: [
+              { name: 'conversation_id', type: 'string', description: '会话 ID' },
+              { name: 'conversation_short_id', type: 'string', description: '会话短 ID' },
+              { name: 'conversation_type', type: 'number', description: '会话类型' },
+              { name: 'ticket', type: 'string', description: '会话票据' }
+            ]
+          }
         ]
       }
     ]
