@@ -82,6 +82,7 @@ declare module 'vue' {
     NewItemRight: typeof import('./src/components/discover/discover-new/new-item-right.vue')['default']
     NoticeList: typeof import('./src/components/header/notification-box/notice-list.vue')['default']
     NotificationBox: typeof import('./src/components/header/notification-box/index.vue')['default']
+    PasswordLogin: typeof import('./src/components/auth/login/password-login.vue')['default']
     PermissionDialog: typeof import('./src/components/user/user-post/permission-dialog.vue')['default']
     Popover: typeof import('./src/components/ui/popover/popover.vue')['default']
     PopUp: typeof import('./src/components/header/pop-up/index.vue')['default']

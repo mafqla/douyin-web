@@ -20,7 +20,9 @@ let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const phoneValid = computed(() => /^1[3-9]\d{9}$/.test(phone.value.trim()))
 const codeValid = computed(() => /^\d{4,6}$/.test(code.value.trim()))
-const canSendCode = computed(() => !sending.value && countdown.value <= 0)
+const canSendCode = computed(
+  () => phoneValid.value && !sending.value && countdown.value <= 0
+)
 const canSubmit = computed(
   () => phoneValid.value && codeValid.value && !submitting.value
 )
@@ -140,19 +142,24 @@ const handleLogin = async () => {
 <template>
   <div class="code-login">
     <div class="code-login__field" :class="{ 'is-error': !!errorInfo }">
-      <span class="code-login__prefix">+86</span>
-      <svg
-        class="code-login__arrow"
-        viewBox="0 0 24 24"
-        width="14"
-        height="14"
-        aria-hidden="true"
-      >
-        <path
-          fill="currentColor"
-          d="M7.4 9.4 12 14l4.6-4.6a.8.8 0 1 1 1.1 1.1l-5.1 5.1a.8.8 0 0 1-1.2 0L6.3 10.5a.8.8 0 0 1 1.1-1.1Z"
-        />
-      </svg>
+      <span class="code-login__area">
+        <span class="code-login__prefix">+86</span>
+        <svg
+          class="code-login__arrow"
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            fill="currentColor"
+            d="M7.4 9.4 12 14l4.6-4.6a.8.8 0 1 1 1.1 1.1l-5.1 5.1a.8.8 0 0 1-1.2 0L6.3 10.5a.8.8 0 0 1 1.1-1.1Z"
+          />
+        </svg>
+      </span>
+      <span class="code-login__divider" aria-hidden="true"></span>
       <input
         v-model="phone"
         class="code-login__input"
@@ -188,8 +195,17 @@ const handleLogin = async () => {
 
     <p class="code-login__error">{{ errorInfo }}</p>
 
+    <button
+      class="code-login__submit"
+      type="button"
+      :disabled="!canSubmit"
+      @click="handleLogin"
+    >
+      {{ submitting ? '登录中...' : '登录' }}
+    </button>
+
     <p class="code-login__agreement">
-      <span>同意</span>
+      <span>登录即代表同意</span>
       <a
         target="_blank"
         rel="noopener noreferrer"
@@ -204,15 +220,6 @@ const handleLogin = async () => {
         >隐私政策</a
       >
     </p>
-
-    <button
-      class="code-login__submit"
-      type="button"
-      :disabled="!canSubmit"
-      @click="handleLogin"
-    >
-      {{ submitting ? '登录中...' : '登录/注册' }}
-    </button>
   </div>
 </template>
 
@@ -221,20 +228,19 @@ const handleLogin = async () => {
   &__field {
     display: flex;
     align-items: center;
-    height: 48px;
-    padding: 0 16px;
-    border: 1px solid transparent;
-    border-radius: 10px;
-    background: #f2f2f4;
-    transition: border-color 0.2s, background-color 0.2s;
+    box-sizing: border-box;
+    height: 52px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: rgb(248, 248, 249);
+    transition: background-color 0.2s;
 
     &:focus-within {
-      border-color: rgba(22, 24, 35, 0.18);
-      background: #f2f2f4;
+      background: #f3f3f4;
     }
 
     &.is-error {
-      border-color: rgba(254, 44, 85, 0.4);
+      background: rgba(254, 44, 85, 0.04);
     }
 
     & + & {
@@ -242,18 +248,31 @@ const handleLogin = async () => {
     }
   }
 
-  &__prefix {
+  &__area {
+    display: flex;
     flex: none;
-    color: #161823;
-    font-size: 15px;
+    align-items: center;
+    justify-content: space-between;
+    width: 69px;
+  }
+
+  &__prefix {
+    color: rgb(22, 24, 35);
+    font-size: 14px;
     line-height: 22px;
   }
 
   &__arrow {
     flex: none;
-    margin: 0 10px 0 4px;
-    color: rgba(22, 24, 35, 0.55);
-    cursor: pointer;
+    color: rgba(22, 24, 35, 0.34);
+  }
+
+  &__divider {
+    flex: none;
+    width: 1px;
+    height: 14px;
+    margin: 0 12px 0 8px;
+    background: rgba(22, 24, 35, 0.06);
   }
 
   &__input {
@@ -264,8 +283,8 @@ const handleLogin = async () => {
     border: none;
     outline: none;
     background: transparent;
-    color: #161823;
-    font-size: 15px;
+    color: rgb(22, 24, 35);
+    font-size: 14px;
     line-height: 22px;
 
     &::placeholder {
@@ -275,7 +294,7 @@ const handleLogin = async () => {
 
   &__send {
     flex: none;
-    margin-left: 12px;
+    margin-left: 8px;
     padding: 0;
     border: none;
     background: transparent;
@@ -306,48 +325,53 @@ const handleLogin = async () => {
     letter-spacing: 0.4px;
   }
 
-  &__agreement {
-    display: flex;
-    align-items: center;
-    margin: 12px 0 0;
-    color: #999;
-    font-size: 12px;
-    line-height: 20px;
-
-    a {
-      margin: 0 4px;
-      color: rgba(22, 24, 35, 0.75);
-      text-decoration: none;
-
-      &:hover {
-        color: #161823;
-      }
-    }
-  }
-
   &__submit {
+    display: block;
     width: 100%;
     height: 48px;
-    margin-top: 20px;
+    margin-top: 42px;
+    padding: 0;
     border: none;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #fe2c55;
     color: #fff;
     font-size: 16px;
-    font-weight: 500;
-    line-height: 48px;
+    font-weight: 400;
+    line-height: 24px;
     text-align: center;
     cursor: pointer;
     outline: none;
-    transition: background-color 0.2s, opacity 0.2s;
+    transition: background-color 0.2s;
 
     &:hover:not(:disabled) {
       background: #e6224b;
     }
 
     &:disabled {
-      background: #ffc2c6;
+      background: rgba(254, 44, 85, 0.34);
       cursor: default;
+    }
+  }
+
+  &__agreement {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 13px 0 0;
+    color: rgba(22, 24, 35, 0.34);
+    font-size: 12px;
+    line-height: 14px;
+    white-space: nowrap;
+
+    a {
+      margin: 0 4px;
+      color: inherit;
+      text-decoration: none;
+      transition: color 0.2s;
+
+      &:hover {
+        color: rgba(22, 24, 35, 0.6);
+      }
     }
   }
 }
