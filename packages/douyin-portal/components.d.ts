@@ -116,6 +116,7 @@ declare module 'vue' {
     SidebarRelatedVideo: typeof import('./src/components/video-components/video-sidebar/sidebar-related-video.vue')['default']
     SideItem: typeof import('./src/components/video-components/video-side-list/side-item.vue')['default']
     SplitButtonGroup: typeof import('./src/components/ui/button/split-button-group.vue')['default']
+    StartGroupChat: typeof import('./src/components/header/message-box/start-group-chat.vue')['default']
     SvgIcon: typeof import('./src/components/common/svg-icon.vue')['default']
     SwiperControl: typeof import('./src/components/swiper/swiper-control.vue')['default']
     SwiperControlModal: typeof import('./src/components/swiper/swiper-control-modal.vue')['default']

@@ -23,6 +23,19 @@ const notice = noticeStore()
 const noticeVisible = ref(false)
 const noticeBoxRef = ref<InstanceType<typeof NotificationBox> | null>(null)
 
+/** 私信弹层是否展开 */
+const messageVisible = ref(false)
+const messageBoxRef = ref<InstanceType<typeof MessageBox> | null>(null)
+
+const handleMessageShow = () => {
+  messageBoxRef.value?.refresh()
+}
+
+const handleMessageLogin = () => {
+  messageVisible.value = false
+  dialogTableVisible.value = true
+}
+
 const handleNoticeShow = () => {
   // 首次展开时组件尚未挂载，由通知组件 onMounted 自行加载
   noticeBoxRef.value?.refresh()
@@ -128,7 +141,12 @@ const handlePost = () => {
           </div>
 
           <div class="header-right-item">
-            <el-popover :show-arrow="false" placement="bottom-end">
+            <el-popover
+              v-model:visible="messageVisible"
+              :show-arrow="false"
+              placement="bottom-end"
+              @show="handleMessageShow"
+            >
               <template #reference>
                 <div class="header-right-item-content">
                   <div class="header-right-item-overplay">
@@ -137,7 +155,13 @@ const handlePost = () => {
                   <p>私信</p>
                 </div>
               </template>
-              <template #default> <message-box /> </template>
+              <template #default>
+                <message-box
+                  ref="messageBoxRef"
+                  @close="messageVisible = false"
+                  @need-login="handleMessageLogin"
+                />
+              </template>
             </el-popover>
           </div>
           <div class="header-right-item" @click="handlePost">

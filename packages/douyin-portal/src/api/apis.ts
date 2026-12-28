@@ -39,6 +39,15 @@ import type { IWatchLaterListRes } from './tyeps/request_response/watchLaterList
 import type { IImRelationRes } from './tyeps/request_response/imRelationRes'
 import type { IImRelationParams } from './tyeps/request_params/imRelationParams'
 import type {
+  IImConversationsRes,
+  IImContactsRes,
+  IImCreateConversationRes
+} from './tyeps/request_response/imMessageRes'
+import type {
+  IImConversationsParams,
+  IImContactsParams
+} from './tyeps/request_params/imMessageParams'
+import type {
   IAtListRes,
   IAtListParams
 } from './tyeps/request_response/atListRes'
@@ -550,6 +559,43 @@ export default {
         min_time: params.min_time ?? 1550248238
       }
     })
+  },
+
+  /**
+   * @description 获取私信会话列表
+   */
+  getImConversations: (
+    params: IImConversationsParams = {}
+  ): Promise<IImConversationsRes> => {
+    const query: Record<string, string | number> = {
+      count: params.count ?? 50
+    }
+    if (params.cursor_us) query.cursor_us = params.cursor_us
+    return request.get(urls.im_conversations, { params: query })
+  },
+
+  /**
+   * @description 获取发起群聊可选联系人（关注列表，支持昵称/抖音号搜索）
+   */
+  getImContacts: (
+    params: IImContactsParams = {}
+  ): Promise<IImContactsRes> => {
+    const query: Record<string, string | number> = {
+      count: params.count ?? 50
+    }
+    if (params.keyword) query.keyword = params.keyword
+    if (params.max_time !== undefined) query.max_time = params.max_time
+    if (params.min_time !== undefined) query.min_time = params.min_time
+    return request.get(urls.im_contacts, { params: query })
+  },
+
+  /**
+   * @description 发起单聊（创建会话）
+   */
+  createImConversation: (
+    to_user_id: string
+  ): Promise<IImCreateConversationRes> => {
+    return request.post(urls.im_conversation_create, { to_user_id })
   },
 
   /**

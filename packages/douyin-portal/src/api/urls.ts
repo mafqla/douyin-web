@@ -127,6 +127,12 @@ export default {
   watch_later_list: '/aweme/v1/web/watchlater/list/',
   // IM关系列表（分享好友列表）
   im_relation_list: '/aweme/v1/web/im/spotlight/relation/',
+  // 私信会话列表
+  im_conversations: '/aweme/v1/web/im/conversations/',
+  // 发起群聊可选联系人
+  im_contacts: '/aweme/v1/web/im/contacts/',
+  // 发起单聊（创建会话）
+  im_conversation_create: '/aweme/v1/web/im/conversation/create/',
   // @用户列表
   at_list: '/aweme/v1/web/familiar/atlist/',
   // 短剧列表

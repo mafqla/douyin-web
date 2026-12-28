@@ -1,312 +1,562 @@
 <script setup lang="ts">
-import PopUp from '@/components/header/pop-up/index.vue'
-import MessageReply from '@/components/header/message-box/message-reply.vue'
-import { ref } from 'vue'
-import { state } from './index'
+import { computed, onMounted, ref } from 'vue'
+import apis from '@/api/apis'
+import type { IImConversation } from '@/api/tyeps/request_response/imMessageRes'
+import StartGroupChat from './start-group-chat.vue'
 
-const isClick = ref(false)
-const isHover = ref(false)
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'need-login'): void
+}>()
 
-const handleClick = () => {
-  state.isShow = true
-  state.widthPx = '240px'
+const loading = ref(false)
+const loaded = ref(false)
+const errorMsg = ref('')
+const needLogin = ref(false)
+const conversations = ref<IImConversation[]>([])
+const keyword = ref('')
+const activeId = ref('')
+const expanded = ref(false)
+const showGroupChat = ref(false)
+
+let requestSeq = 0
+
+const filteredConversations = computed(() => {
+  const q = keyword.value.trim().toLowerCase()
+  if (!q) return conversations.value
+  return conversations.value.filter((item) => {
+    const text = `${item.nickname} ${item.last_message} ${item.unique_id}`.toLowerCase()
+    return text.includes(q)
+  })
+})
+
+const formatTime = (ts: number) => {
+  if (!ts) return ''
+  const date = new Date(ts * 1000)
+  if (Number.isNaN(date.getTime())) return ''
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate()
+  if (sameDay) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  }
+  const md = `${pad(date.getMonth() + 1)}/${pad(date.getDate())}`
+  if (date.getFullYear() === now.getFullYear()) return md
+  return `${date.getFullYear()}/${md}`
 }
-const handleExpand = () => {
-  state.expand = !state.expand
-  state.expand ? (state.widthPx = '240px') : (state.widthPx = '72px')
+
+const refresh = async () => {
+  const seq = ++requestSeq
+  loading.value = true
+  errorMsg.value = ''
+  needLogin.value = false
+  try {
+    const res = await apis.getImConversations({ count: 50 })
+    if (seq !== requestSeq) return
+    if (res?.status_code === 8) {
+      needLogin.value = true
+      conversations.value = []
+      return
+    }
+    if (res?.status_code !== 0) {
+      throw new Error(res?.status_msg || '消息加载失败')
+    }
+    conversations.value = res.conversations || []
+    loaded.value = true
+  } catch (error) {
+    if (seq !== requestSeq) return
+    console.error('获取私信会话列表失败:', error)
+    errorMsg.value = '消息加载失败，点击重试'
+  } finally {
+    if (seq === requestSeq) loading.value = false
+  }
 }
+
+const handleSelectConversation = (item: IImConversation) => {
+  activeId.value = item.conversation_id
+}
+
+const handleCreated = () => {
+  showGroupChat.value = false
+  refresh()
+}
+
+const handleOpenLogin = () => {
+  emit('need-login')
+}
+
+onMounted(() => {
+  refresh()
+})
+
+defineExpose({ refresh })
 </script>
+
 <template>
-  <pop-up :title="'私信'">
-    <template #icon>
-      <span class="head-icon" @click="handleExpand">
-        <template v-if="state.isShow">
-          <template v-if="state.expand">
-            <svg
-              width="24"
-              height="24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              class=""
-              viewBox="0 0 24 24"
-            >
-              <rect
-                y="4"
-                width="14"
-                height="2"
-                rx="1"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-              <rect
-                y="11"
-                width="14"
-                height="2"
-                rx="1"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-              <path
-                fill-rule="evenodd"
-                clip-rule="evenodd"
-                d="M17.293 6.293a1 1 0 011.414 0l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414-1.414L21.586 12l-4.293-4.293a1 1 0 010-1.414z"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></path>
-              <rect
-                y="18"
-                width="14"
-                height="2"
-                rx="1"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-            </svg>
-          </template>
-          <template v-else="state.expand">
-            <svg
-              width="24"
-              height="24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              class=""
-              viewBox="0 0 24 24"
-            >
-              <rect
-                width="14"
-                height="2"
-                rx="1"
-                transform="matrix(-1 0 0 1 24 4)"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-              <rect
-                width="14"
-                height="2"
-                rx="1"
-                transform="matrix(-1 0 0 1 24 11)"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-              <path
-                fill-rule="evenodd"
-                clip-rule="evenodd"
-                d="M6.707 6.293a1 1 0 00-1.414 0l-5 5a1 1 0 000 1.414l5 5a1 1 0 001.414-1.414L2.414 12l4.293-4.293a1 1 0 000-1.414z"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></path>
-              <rect
-                width="14"
-                height="2"
-                rx="1"
-                transform="matrix(-1 0 0 1 24 18)"
-                fill="#2F3035"
-                fill-opacity="0.4"
-              ></rect>
-            </svg>
-          </template>
-        </template>
-      </span>
-    </template>
-    <template #center>
-      <div class="message-list" style="height: 300px">
-        <div
-          class="message-list-item"
-          style="height: 60px; transform: translateY(0px)"
-          @click="handleClick"
-          @mouseover="isHover = true"
-          @mouseleave="isHover = false"
+  <div class="im-panel" :class="{ expanded }">
+    <div class="im-panel-header">
+      <span class="im-title">消息</span>
+      <div class="im-header-actions">
+        <button
+          class="im-icon-btn"
+          type="button"
+          aria-label="展开聊天窗口"
+          @click="expanded = !expanded"
         >
-          <div
-            class="conversation-item"
-            :class="{ clicked: isClick || isHover }"
-          >
-            <div class="conversation-item-content">
-              <div class="conversation-item-content-left">
-                <img
-                  class="conversation-img img-radius"
-                  src="https://p11.douyinpic.com/aweme/100x100/aweme-avatar/tos-cn-avt-0015_0c94be53de3889fb1c14c6ddcd1b9a68.jpeg?from=3782654143"
-                />
-              </div>
-              <div
-                class="conversation-item-content-right default"
-                :class="{ hovered: isHover }"
-              >
-                <div class="author">
-                  <div class="author-name">asfasf</div>
-                </div>
-                <div class="msg">
-                  <div class="msg-content B5nTXsAM">
-                    <pre class="msg-text">是啊</pre>
-                  </div>
-                  <div class="date">&nbsp;·&nbsp;06-27</div>
-                </div>
-              </div>
-            </div>
-            <div class="qoGdIX8w"></div>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M14.5 4H20v5.5M20 4l-8.2 8.2M10 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-4"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        <button
+          class="im-icon-btn"
+          type="button"
+          aria-label="关闭消息"
+          @click="emit('close')"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M6 6l12 12M18 6L6 18"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="im-search-row">
+      <div class="im-search-box">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
+          <circle
+            cx="11"
+            cy="11"
+            r="6.8"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <path
+            d="M16.2 16.2L20.5 20.5"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+        <input
+          v-model="keyword"
+          class="im-search-input"
+          type="text"
+          placeholder="搜索"
+          autocomplete="off"
+        />
+      </div>
+      <button
+        class="im-add-btn"
+        type="button"
+        aria-label="发起群聊"
+        @click="showGroupChat = true"
+      >
+        <svg width="27" height="27" viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="10.4" stroke="currentColor" stroke-width="1.5" />
+          <path
+            d="M12 7.2v9.6M7.2 12h9.6"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <div class="im-list" role="list">
+      <template v-if="loading">
+        <div v-for="n in 5" :key="n" class="im-skeleton-row">
+          <div class="skeleton-avatar"></div>
+          <div class="skeleton-lines">
+            <div class="skeleton-line"></div>
+            <div class="skeleton-line short"></div>
           </div>
         </div>
-      </div>
-    </template>
+      </template>
 
-    <template #right>
-      <message-reply />
-    </template>
-  </pop-up>
+      <div v-else-if="needLogin" class="im-state">
+        <p>登录后查看消息</p>
+        <button class="im-state-btn" type="button" @click="handleOpenLogin">
+          登录
+        </button>
+      </div>
+
+      <div v-else-if="errorMsg" class="im-state">
+        <p>{{ errorMsg }}</p>
+        <button class="im-state-btn" type="button" @click="refresh">
+          重新加载
+        </button>
+      </div>
+
+      <div v-else-if="loaded && filteredConversations.length === 0" class="im-state">
+        <p>{{ keyword ? '未找到相关会话' : '暂无私信' }}</p>
+      </div>
+
+      <template v-else>
+        <button
+          v-for="item in filteredConversations"
+          :key="item.conversation_id"
+          class="im-conversation"
+          :class="{ active: activeId === item.conversation_id }"
+          type="button"
+          role="listitem"
+          @click="handleSelectConversation(item)"
+        >
+          <div class="im-avatar">
+            <img
+              v-if="item.avatar"
+              :src="item.avatar"
+              alt=""
+              loading="lazy"
+            />
+            <span v-else>{{ (item.nickname || '抖').slice(0, 1) }}</span>
+          </div>
+          <div class="im-conversation-body">
+            <div class="im-conversation-top">
+              <span class="im-nickname">{{ item.nickname || '抖音用户' }}</span>
+              <span class="im-time">{{ formatTime(item.last_time) }}</span>
+            </div>
+            <div class="im-preview">{{ item.last_message || '' }}</div>
+          </div>
+        </button>
+      </template>
+    </div>
+
+    <start-group-chat
+      v-if="showGroupChat"
+      @close="showGroupChat = false"
+      @created="handleCreated"
+    />
+  </div>
 </template>
 
 <style lang="scss" scoped>
-.head-icon {
-  cursor: pointer;
-  position: absolute;
-  right: 24px;
-  top: 16px;
-}
-html[dark] .conversation-item.clicked {
-  background: linear-gradient(
-    90deg,
-    #252632,
-    #33343f 33.44%,
-    #33343f 66.56%,
-    #252632
-  );
-}
-.message-list {
-  position: relative;
-  width: 100%;
+.im-panel {
+  background: #1c1e26;
+  border-radius: 12px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
+  height: min(680px, calc(100vh - 88px));
+  overflow: hidden;
+  position: fixed;
+  right: 30px;
+  top: 68px;
+  transition: width 0.2s ease;
+  width: 380px;
+  z-index: 503;
 
-  .message-list-item {
-    left: 0;
-    position: absolute;
-    top: 0;
-    width: 100%;
+  &.expanded {
+    width: min(720px, calc(100vw - 60px));
+  }
+}
+
+.im-panel-header {
+  align-items: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-shrink: 0;
+  height: 54px;
+  justify-content: space-between;
+  padding: 0 16px 0 20px;
+}
+
+.im-title {
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: 0.3px;
+}
+
+.im-header-actions {
+  align-items: center;
+  display: flex;
+  gap: 6px;
+}
+
+.im-icon-btn {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  display: inline-flex;
+  height: 30px;
+  justify-content: center;
+  padding: 0;
+  width: 30px;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+  }
+}
+
+.im-search-row {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 14px 16px 10px;
+}
+
+.im-search-box {
+  align-items: center;
+  background: #2b2d39;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.45);
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+
+  &:focus-within {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
+  }
+}
+
+.im-search-input {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.9);
+  flex: 1;
+  font-size: 14px;
+  line-height: 20px;
+  min-width: 0;
+  outline: none;
+
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.42);
+  }
+}
+
+.im-add-btn {
+  align-items: center;
+  background: transparent;
+  border: none;
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 28px;
+  justify-content: center;
+  padding: 0;
+  transition: color 0.15s, transform 0.15s;
+  width: 28px;
+
+  &:hover {
+    color: #fff;
+    transform: scale(1.05);
+  }
+}
+
+.im-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0 10px;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  scrollbar-width: thin;
+
+  &::-webkit-scrollbar {
+    width: 5px;
   }
 
-  .conversation-item {
-    align-items: center;
-    display: flex;
-    flex-direction: column;
-    height: 64px;
-    overflow-x: visible;
-    padding-left: 6px;
+  &::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 3px;
+  }
+}
+
+.im-conversation {
+  align-items: center;
+  appearance: none;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font-family: inherit;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 16px;
+  position: relative;
+  text-align: left;
+  transition: background 0.15s;
+  width: 100%;
+
+  &::after {
+    background: rgba(255, 255, 255, 0.07);
+    bottom: 0;
+    content: '';
+    height: 1px;
+    left: 72px;
+    position: absolute;
+    right: 16px;
+  }
+
+  &:hover,
+  &.active {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  &:last-child::after {
+    display: none;
+  }
+}
+
+.im-avatar {
+  align-items: center;
+  background: linear-gradient(135deg, #4d5164, #333645);
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.85);
+  display: flex;
+  flex-shrink: 0;
+  font-size: 17px;
+  height: 44px;
+  justify-content: center;
+  overflow: hidden;
+  width: 44px;
+
+  img {
+    height: 100%;
+    object-fit: cover;
     width: 100%;
+  }
+}
 
-    &.clicked {
-      background: linear-gradient(
-        90deg,
-        #fff,
-        #f2f2f4 33.33%,
-        #f2f2f4 66.67%,
-        #fff
-      );
-    }
+.im-conversation-body {
+  flex: 1;
+  min-width: 0;
+}
 
-    .conversation-item-content {
-      align-items: center;
-      cursor: pointer;
-      display: flex;
-      flex-direction: row;
-      height: 60px;
-      justify-content: space-between;
-      padding: 10px;
-      width: 100%;
-    }
-    .conversation-item-content-left {
-      height: 40px;
-      margin-right: 12px;
-      position: relative;
-      width: 40px;
+.im-conversation-top {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
 
-      .conversation-img {
-        -webkit-touch-callout: none;
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        user-select: none;
-      }
-      .img-radius {
-        border-radius: 20px;
-        height: 40px;
-        width: 40px;
-      }
-    }
+.im-nickname {
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 21px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-    .hovered {
-      opacity: 1;
-      width: 0;
-    }
-    .default {
-      opacity: 0;
-      overflow: hidden;
-      width: 0;
-    }
+.im-time {
+  color: rgba(255, 255, 255, 0.34);
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 18px;
+  margin-left: 10px;
+}
 
-    .conversation-item-content-right {
-      align-items: flex-start;
-      display: flex;
-      flex-direction: column;
-      flex-grow: 1;
-      flex-shrink: 0;
-      justify-content: center;
-      max-width: calc(100% - 52px);
-      opacity: 1;
-      transition: all 0.4s;
+.im-preview {
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 13px;
+  line-height: 19px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-      .author {
-        align-items: center;
-        display: flex;
-        flex-direction: row;
-        justify-content: flex-start;
-        position: relative;
-        width: 100%;
-        .author-name {
-          // color: #161823;
-          color: var(--color-text-t1);
-          // color: rgba(22, 24, 35, 1);
-          font-size: 13px;
-          font-weight: 400;
-          line-height: 21px;
-          overflow-x: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
-        }
-      }
+.im-state {
+  align-items: center;
+  color: rgba(255, 255, 255, 0.45);
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  justify-content: center;
+  min-height: 320px;
+  padding: 0 24px;
 
-      .msg {
-        align-items: center;
-        // color: rgba(22, 24, 35, 0.6);
-        color: var(--color-text-t3);
-        display: flex;
-        flex-direction: row;
-        font-size: 12px;
-        letter-spacing: 0.6px;
-        line-height: 20px;
-        overflow-x: hidden;
-        width: 100%;
-        .msg-content {
-          flex-shrink: 1;
-          overflow: hidden;
+  p {
+    margin: 0 0 14px;
+  }
+}
 
-          .msg-text {
-            font-size: 12px;
-            letter-spacing: 0.6px;
-            line-height: 20px;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-        }
+.im-state-btn {
+  background: #fe2c55;
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  height: 32px;
+  padding: 0 18px;
 
-        .date {
-          // color: rgba(22, 24, 35, 0.34);
-          color: var(--color-text-t4);
-          flex-grow: 0;
-          flex-shrink: 0;
-          text-align: right;
-          white-space: nowrap;
-        }
-      }
-    }
+  &:hover {
+    background: #e6254b;
+  }
+}
+
+.im-skeleton-row {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  min-height: 72px;
+  padding: 10px 16px;
+}
+
+.skeleton-avatar,
+.skeleton-line {
+  animation: im-skeleton-pulse 1.2s ease-in-out infinite;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+}
+
+.skeleton-avatar {
+  border-radius: 50%;
+  flex-shrink: 0;
+  height: 44px;
+  width: 44px;
+}
+
+.skeleton-lines {
+  flex: 1;
+}
+
+.skeleton-line {
+  height: 12px;
+  margin-bottom: 10px;
+  width: 60%;
+
+  &.short {
+    height: 10px;
+    margin-bottom: 0;
+    width: 80%;
+  }
+}
+
+@keyframes im-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
   }
 }
 </style>
