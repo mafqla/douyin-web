@@ -29,6 +29,11 @@ const props = defineProps({
   isModal: {
     type: Boolean,
     default: false
+  },
+  // 弹框打开时暂停底层推荐视频
+  paused: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -274,7 +279,7 @@ useKeyboardNavigation({ isModal: () => props.isModal })
           "
           :key="item.aweme_id"
           :aweme-info="item"
-          :isPlay="isActiveIndex(index)"
+          :isPlay="!props.paused && isActiveIndex(index)"
           :showSwiperControl="props.showSwiperControl"
         />
         <live-preview-player
@@ -282,7 +287,7 @@ useKeyboardNavigation({ isModal: () => props.isModal })
           :key="item.aweme_id"
           :url="getLiveStreamUrlsFromRoom(parseLiveRoomData(item.cell_room?.rawdata))"
           :room-data="parseLiveRoomData(item.cell_room?.rawdata)"
-          :is-play="isActiveIndex(index)"
+          :is-play="!props.paused && isActiveIndex(index)"
         />
       </div>
     </div>

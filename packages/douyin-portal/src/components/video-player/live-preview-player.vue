@@ -736,7 +736,9 @@ watch(
 
 <template>
   <div class="live-preview-player">
+    <!-- 仅当前激活且正在播放的直播才创建播放器，离开或切走后销毁 HLS 实例，避免后台继续拉流 -->
     <BasePlayer
+      v-if="props.isPlay"
       ref="basePlayerRef"
       :key="`player-${playerKey}`"
       :url="currentStreamUrl"
