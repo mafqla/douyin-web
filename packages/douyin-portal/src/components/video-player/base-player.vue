@@ -13,11 +13,13 @@ import { playerSettingStore } from '@/stores/player-setting'
 import { settingStore } from '@/stores/setting'
 import { v4 as uuidv4 } from 'uuid'
 import { onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
-import Player, { Events, type IPlayerOptions } from 'xgplayer'
+import Player, { Danmu, Events, type IPlayerOptions } from 'xgplayer'
 import 'xgplayer/dist/index.min.css'
 import automaticContinuous from './plugin/automatic-continuous/automatic-continuous'
 import ClaritySwitch from './plugin/clarity-switch/clarity-switch'
+import DouyinDanmaku from './plugin/danmaku'
 import immersiveSwitch from './plugin/immersive-switch/immersive-switch'
+import loopPlayback from './plugin/loop-playback/loop-playback'
 import miniWin from './plugin/miniWin/miniWin'
 import PlaybackPlugin from './plugin/playbackSetting/playbackPlugin'
 import watchLater from './plugin/watch-later/watch-later'
@@ -53,6 +55,12 @@ interface PlayerProps {
   mode?: string
   marginControls?: boolean
   loop?: boolean
+  loopControl?: boolean
+  awemeId?: string
+  duration?: number
+  previewTitle?: string
+  authorName?: string
+  coverUrl?: string
 }
 const props = withDefaults(defineProps<PlayerProps>(), {
   url: '',
@@ -60,7 +68,13 @@ const props = withDefaults(defineProps<PlayerProps>(), {
   autoHide: false,
   mode: 'normal',
   marginControls: true,
-  loop: false
+  loop: false,
+  loopControl: false,
+  awemeId: '',
+  duration: 0,
+  previewTitle: '',
+  authorName: '',
+  coverUrl: ''
 })
 // const player = ref<any>(null)
 const uniqueId = uuidv4()
@@ -83,12 +97,21 @@ const isPlay = computed(() => {
 const loop = computed(() => {
   return props.loop
 })
+const previewTitle = computed(() =>
+  String(props.previewTitle || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+)
 const playerSetting = playerSettingStore()
-const setting = toRef(playerSetting, 'isMini')
 // 滑块容器（推荐流 / 弹窗播放器才有；注意 setup 阶段 DOM 可能还没挂载，需在事件触发时再查询）
 const getSlideList = () => document.getElementById('slidelist')
+const playerIgnores = [
+  ...(((props.options?.ignores as string[] | undefined) ?? []) as string[]),
+  ...(props.loopControl ? ['automaticContinuous'] : [])
+]
 const playerOptions = ref<IPlayerOptions>({
   ...props.options,
+  ignores: playerIgnores,
   id: `xgplayer-${uniqueId}`,
   url: sources.value[0] ?? '',
   width: '100%',
@@ -135,9 +158,11 @@ const playerOptions = ref<IPlayerOptions>({
     disableDrag: true
   },
   miniWin: {
-    height: 197,
-    top: 728,
-    left: 1329
+    width: 480,
+    height: 270,
+    authorName: props.authorName,
+    desc: previewTitle.value,
+    coverUrl: props.coverUrl
   },
   immersiveState: false,
   automatic: false,
@@ -148,6 +173,11 @@ const playerOptions = ref<IPlayerOptions>({
     col: props.thumbnail?.col ?? 5, // 每张雪碧图包含的预览图列数
     height: props.thumbnail?.height, // 预览图每一帧的高度（单位：px）
     width: props.thumbnail?.width // 预览图每一帧的宽度（单位：px）
+  },
+  progresspreview: {
+    width: 240,
+    height: 136,
+    defaultText: previewTitle.value
   },
   icons: {
     startPlay: startPlayIcon,
@@ -173,11 +203,29 @@ const playerOptions = ref<IPlayerOptions>({
   claritySwitch: {
     bitRates: props.bitRates
   },
+  // 内置弹幕引擎只负责渲染滚动弹幕，开关/输入/设置界面由 douyinDanmaku 插件接管
+  danmu: {
+    closeDefaultBtn: true,
+    panel: false,
+    defaultOff: true,
+    defaultOpen: false,
+    fontSize: 22,
+    opacity: 1,
+    area: { start: 0, end: 1 },
+    mouseControl: true,
+    mouseControlPause: false
+  },
+  douyinDanmaku: {
+    awemeId: props.awemeId,
+    duration: props.duration
+  },
   plugins: [
+    Danmu,
+    DouyinDanmaku,
     PlaybackPlugin,
     miniWin,
     watchLater,
-    automaticContinuous,
+    ...(props.loopControl ? [loopPlayback] : [automaticContinuous]),
     immersiveSwitch,
     ClaritySwitch,
     // 合并传入的额外插件
@@ -340,6 +388,19 @@ const activePlayerController: ActivePlayerController = {
     if (!xgPlayer || isDestroyed) return
     const plugin = xgPlayer.getPlugin('watchLater') as any
     plugin?.onClick?.()
+  },
+  toggleMiniWin: () => {
+    if (!xgPlayer || isDestroyed) return
+    const plugin = xgPlayer.getPlugin('miniWin') as any
+    plugin?.toggleMiniWin?.()
+  },
+  toggleDanmaku: () => {
+    if (!xgPlayer || isDestroyed) return
+    const root = (xgPlayer as any).root as HTMLElement | undefined
+    const toggle = root?.querySelector(
+      '.douyin-danmaku-bar .douyin-danmaku-toggle'
+    ) as HTMLButtonElement | null
+    toggle?.click()
   }
 }
 
@@ -348,6 +409,7 @@ onMounted(() => {
   if (!xgPlayer) return
   // 当前视频激活时注册为"当前播放器"，供全局快捷键操作
   if (props.isPlay) {
+    ;(xgPlayer.getPlugin('miniWin') as any)?.adoptSharedMiniSession?.()
     registerActivePlayer(activeToken, activePlayerController)
     // 挂载时如果正处于网页内全屏，同样继承该状态
     if (getSlideList() && isCssFullscreen.value) {
@@ -422,6 +484,7 @@ watch(
     if (isDestroyed || !xgPlayer) return
     const player = xgPlayer as any
     if (newVal) {
+      ;(xgPlayer.getPlugin('miniWin') as any)?.adoptSharedMiniSession?.()
       registerActivePlayer(activeToken, activePlayerController)
       xgPlayer.play()
       // 切换视频时继承全局的网页内全屏状态（保持在网页内全屏里上下滑动）
@@ -441,6 +504,16 @@ watch(
         }
       }
     }
+  }
+)
+
+// 小窗播放时同步作者、文案与封面信息（切换作品后保持小窗内信息最新）
+watch(
+  () => [props.authorName, previewTitle.value, props.coverUrl] as const,
+  ([authorName, desc, coverUrl]) => {
+    if (isDestroyed || !xgPlayer) return
+    const plugin = xgPlayer.getPlugin('miniWin') as any
+    plugin?.updateMiniInfo?.({ authorName, desc, coverUrl })
   }
 )
 
@@ -725,6 +798,90 @@ xg-start-inner {
     transform: translateY(-50%);
   }
 
+  // 进度条悬浮预览卡片：缩略图 + 底部时间 + 白色标题栏
+  .xg-spot-info {
+    bottom: calc(100% - 5px);
+    width: 240px;
+  }
+
+  .xg-spot-content {
+    bottom: 0;
+    width: 240px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .xg-spot-thumbnail {
+    position: relative;
+    width: 240px;
+    height: 136px;
+    line-height: 0;
+    background: #000;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+  }
+
+  .progress-thumbnail {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 1;
+    display: block;
+    transform: translate(-50%, -50%);
+    border-radius: 0;
+  }
+
+  .xg-spot-time {
+    position: absolute;
+    left: 50%;
+    bottom: 7px;
+    z-index: 2;
+    transform: translateX(-50%);
+    font-size: 16px;
+    line-height: 20px;
+    font-weight: 600;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    letter-spacing: 0.2px;
+    pointer-events: none;
+  }
+
+  .xg-spot-text {
+    display: block;
+    width: 240px;
+    height: 42px;
+    line-height: 42px;
+    padding: 0 12px;
+    box-sizing: border-box;
+    background: #fff;
+    color: #161823;
+    font-size: 14px;
+    font-weight: 400;
+    text-align: center;
+    border-radius: 0 0 12px 12px;
+    pointer-events: none;
+  }
+
+  .xg-spot-text .spot-inner-text {
+    display: block;
+    width: 100%;
+    height: 42px;
+    line-height: 42px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .xg-spot-line {
+    position: relative;
+    bottom: 0;
+    margin-left: 50%;
+    width: 1px;
+    height: 8px;
+    background: #fff;
+  }
+
   .xgplayer-progress {
     height: 12px;
 
@@ -972,8 +1129,8 @@ xg-start-inner {
   // 右侧控件
   .xg-right-grid {
     xg-icon:not(.xgplayer-inner-autoplay):not(.xgplayer-setting-list):not(
-        .immersive-switch
-      ):not(.xgplayer-picture-in-picture-setting),
+        .immersion-switch
+      ):not(.immersive-switch):not(.xgplayer-picture-in-picture-setting),
     xg-icon .inner-autoplay-item,
     xg-icon .setting-icon,
     xg-icon.immersive-switch .xgplayer-setting-label,

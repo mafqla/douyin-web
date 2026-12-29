@@ -32,6 +32,18 @@ const router = useRouter()
 
 const loading = ref(true)
 const videoDetail = ref<IAwemeInfo>()
+const videoThumbnail = computed(() => {
+  const thumb = videoDetail.value?.video?.big_thumbs?.[0]
+  if (!thumb) return {}
+  return {
+    img_urls: thumb.img_urls,
+    pic_num: thumb.img_num,
+    row: thumb.img_x_len,
+    col: thumb.img_y_len,
+    height: thumb.img_y_size,
+    width: thumb.img_x_size
+  }
+})
 provide('videoDetail', videoDetail)
 
 // 推荐视频列表
@@ -180,6 +192,17 @@ useTitle(metaTitle)
               :bit-rates="videoDetail?.video.bit_rate"
               :options="playerOptions"
               :isPlay="true"
+              :thumbnail="videoThumbnail"
+              :preview-title="
+                (videoDetail as any).preview_title ||
+                videoDetail?.desc ||
+                videoDetail?.author?.nickname
+              "
+              :key="videoDetail?.aweme_id || String(route.params.id || '')"
+              :aweme-id="videoDetail?.aweme_id"
+              :author-name="videoDetail?.author?.nickname"
+              :cover-url="videoDetail?.video?.cover?.url_list?.[0]"
+              :duration="videoDetail?.video?.duration || 0"
               class="related-video"
               @ended="onEnded"
             >

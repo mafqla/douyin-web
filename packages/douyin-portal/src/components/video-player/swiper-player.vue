@@ -15,6 +15,7 @@ import { useCurrentVideoStore } from '@/stores/current-video'
 import { useSidebarStore } from '@/stores/sidebar'
 import BasePlayer from './base-player.vue'
 import ImageGalleryPlayer from './ImageGalleryPlyer.vue'
+import { prepareMiniRootForReplacement } from './plugin/miniWin/miniWin'
 
 const currentVideoStore = useCurrentVideoStore()
 const sidebarStore = useSidebarStore()
@@ -26,12 +27,16 @@ interface SwiperPlayerProps {
   isShowInfo?: boolean
   isShowAvatar?: boolean
   showSwiperControl?: boolean
+  loop?: boolean
+  loopControl?: boolean
 }
 const props = withDefaults(defineProps<SwiperPlayerProps>(), {
   globalVolume: 0,
   isShowInfo: true,
   isShowAvatar: true,
-  showSwiperControl: false
+  showSwiperControl: false,
+  loop: false,
+  loopControl: false
 })
 
 const { isPlay } = toRefs(props)
@@ -40,6 +45,16 @@ const playerOptions = {
 }
 
 // 监听当前播放的视频，同步到全局store
+// 切换作品前先把处于小窗中的旧播放器节点移回原父容器，
+// 避免 Vue 以 PiP 文档作为替换容器挂载新播放器
+watch(
+  () => props.awemeInfo?.aweme_id,
+  () => {
+    prepareMiniRootForReplacement()
+  },
+  { flush: 'sync' }
+)
+
 watch(
   () => props.awemeInfo,
   (newVideo) => {
@@ -138,6 +153,9 @@ const toggleComments = (id: any) => {
 //打开相关内容
 const openRelated = () => {
   control.isShowRelated = true
+  control.isShowSidebar = true
+  control.isShowComment = false
+  sidebarStore.setActiveTab('related')
 }
 
 const thumbnail = computed(() => {
@@ -172,7 +190,18 @@ const thumbnail = computed(() => {
           :bit-rates="props.awemeInfo.video.bit_rate"
           :options="playerOptions"
           :is-play="isPlay"
+          :loop="props.loop"
+          :loop-control="props.loopControl"
           :thumbnail="thumbnail"
+          :preview-title="
+            (props.awemeInfo as any).preview_title ||
+            props.awemeInfo.desc ||
+            props.awemeInfo.author?.nickname
+          "
+          :aweme-id="props.awemeInfo.aweme_id"
+          :duration="props.awemeInfo.video?.duration || 0"
+          :author-name="props.awemeInfo.author?.nickname"
+          :cover-url="props.awemeInfo.video?.cover?.url_list?.[0]"
         >
           <video-info
             v-if="props.isShowInfo && !playerSettings.isImmersive"
@@ -268,7 +297,7 @@ const thumbnail = computed(() => {
         props.awemeInfo.suggest_words?.suggest_words[0]?.words[0]?.word ?? ''
       "
       @closeComments="closeComments"
-      v-if="control.isShowSidebar"
+      v-if="control.isShowSidebar && props.isPlay"
     />
     <div class="video-blur">
       <img
