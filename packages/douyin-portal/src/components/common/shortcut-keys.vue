@@ -25,6 +25,7 @@ const shortcuts: ShortcutItem[] = [
   { action: '网页内全屏', keys: [['Y']] },
   { action: '全屏', keys: [['H']] },
   { action: '稍后再看', keys: [['L']] },
+  { action: '小窗模式', keys: [['U']] },
   { action: '音量调整', keys: [['Shift', '+'], ['Shift', '-']] },
   { action: '呼出快捷键列表', keys: [['?']] },
   { action: '关闭快捷键列表', keys: [['ESC']] },

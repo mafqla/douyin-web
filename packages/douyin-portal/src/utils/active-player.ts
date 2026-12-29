@@ -2,7 +2,7 @@
  * 当前正在播放的播放器控制器
  *
  * base-player 在 isPlay 为 true 时注册自己，切换视频 / 销毁时注销；
- * 全局快捷键（空格暂停、Y 网页内全屏、H 全屏、←→ 快进快退、Shift± 音量、L 稍后再看）
+ * 全局快捷键（空格暂停、Y 网页内全屏、H 全屏、←→ 快进快退、Shift± 音量、L 稍后再看、U 小窗模式）
  * 通过这里拿到"当前视频"的播放器实例进行操作。
  */
 export interface ActivePlayerController {
@@ -20,6 +20,10 @@ export interface ActivePlayerController {
   exitFullscreen: () => boolean
   /** 触发稍后再看 */
   triggerWatchLater: () => void
+  /** 切换小窗模式 */
+  toggleMiniWin: () => void
+  /** 切换弹幕开关 */
+  toggleDanmaku: () => void
 }
 
 interface ActiveEntry {
