@@ -11,51 +11,56 @@
     }
   }
 
+  // 与抖音网页版一致：深色胶囊提示 + 右侧白色圆角方块快捷键
   .xgTips {
     visibility: hidden;
+    display: inline-flex;
+    width: max-content;
+    align-items: center;
+    gap: 6px;
     white-space: nowrap;
-    text-align: center;
     color: #fff;
     cursor: default;
     background-color: #252632;
     border-radius: 12px;
-    padding: 10px;
-    font-size: 12px;
+    padding: 8px 8px 8px 12px;
+    font-size: 14px;
+    font-weight: 500;
     line-height: 20px;
-    transition-property: visibility;
     position: absolute;
     top: auto;
     bottom: 37px;
     left: 50%;
     transform: translate(-50%);
-    transition-delay: 50ms !important;
     z-index: 13;
-    width: 100px;
+    pointer-events: none;
   }
 
+  .xgTips-text {
+    color: #fff;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+  }
+
+  .shortcutKey {
+    width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: baseline;
+    color: #20212a;
+    background: #fff;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  // 图标颜色与相邻内置图标保持一致（纯白，不用 currentColor 的 0.8 透明度）
   .xgplayer-icon svg path {
-    fill: rgba(255, 255, 255, 0.9);
-    fill-opacity: 1;
-  }
-
-  .xgplayer-icon:hover svg path {
     fill: #fff;
     fill-opacity: 1;
   }
-}
-
-.shortcutKey {
-  width: 18px;
-  height: 18px;
-  vertical-align: baseline;
-  color: #33343f;
-  background: #fff;
-  border-radius: 6px;
-  justify-content: center;
-  align-items: center;
-  margin-left: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 21px;
-  display: inline-flex;
 }
