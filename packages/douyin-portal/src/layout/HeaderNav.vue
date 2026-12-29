@@ -12,12 +12,14 @@ import {
 import { login } from '@/components/auth'
 import { userStore } from '@/stores/user'
 import { noticeStore } from '@/stores/notice'
+import { pushStore } from '@/stores/push'
 //是否登录
 const isLogin: any = ref(false)
 
 const dialogTableVisible: any = ref(false)
 const store = userStore()
 const notice = noticeStore()
+const push = pushStore()
 
 /** 通知弹层是否展开 */
 const noticeVisible = ref(false)
@@ -28,12 +30,16 @@ const messageVisible = ref(false)
 const messageBoxRef = ref<InstanceType<typeof MessageBox> | null>(null)
 
 const handleMessageShow = () => {
+  push.clearMessageUpdate()
   messageBoxRef.value?.refresh()
 }
 
 const handleMessageVisibleUpdate = (visible: boolean) => {
   // 只响应“打开”；点击页面空白不再关闭消息面板，关闭仅由面板内关闭按钮或再次点击入口触发，避免误触
-  if (visible) messageVisible.value = true
+  if (visible) {
+    push.clearMessageUpdate()
+    messageVisible.value = true
+  }
 }
 
 const handleMessageTriggerClick = () => {
@@ -42,10 +48,12 @@ const handleMessageTriggerClick = () => {
 
 watch(messageVisible, (visible) => {
   document.documentElement.classList.toggle('message-panel-open', visible)
+  if (visible) push.clearMessageUpdate()
 })
 
 onBeforeUnmount(() => {
   document.documentElement.classList.remove('message-panel-open')
+  push.disconnect()
 })
 
 const handleMessageLogin = () => {
@@ -67,11 +75,24 @@ watch(
     if (login) {
       dialogTableVisible.value = false
       notice.refreshCount()
+      push.connect()
     } else {
       notice.reset()
+      push.disconnect()
+      push.clearMessageUpdate()
     }
   },
   { immediate: true }
+)
+
+// 通知面板打开时，WebSocket 推送的新通知直接刷新当前列表
+watch(
+  () => push.noticeVersion,
+  () => {
+    if (store.isLogin && noticeVisible.value) {
+      noticeBoxRef.value?.refresh()
+    }
+  }
 )
 
 const handlePost = () => {
@@ -173,6 +194,10 @@ const handlePost = () => {
                 <div class="header-right-item-content" @click="handleMessageTriggerClick">
                   <div class="header-right-item-overplay">
                     <svg-icon class="icon message-icon" icon="message-fly" />
+                    <span
+                      v-if="push.messageHasUpdate && !messageVisible"
+                      class="message-dot"
+                    />
                   </div>
                   <p>消息</p>
                 </div>
@@ -180,6 +205,7 @@ const handlePost = () => {
               <template #default>
                 <message-box
                   ref="messageBoxRef"
+                  :visible="messageVisible"
                   @close="messageVisible = false"
                   @need-login="handleMessageLogin"
                 />
@@ -381,6 +407,17 @@ const handlePost = () => {
                 white-space: nowrap;
                 transform: scale(0.9);
                 transform-origin: top right;
+              }
+
+              .message-dot {
+                position: absolute;
+                top: -1px;
+                right: -1px;
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: #fe2c55;
+                pointer-events: none;
               }
             }
 

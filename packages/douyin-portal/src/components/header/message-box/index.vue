@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import apis from '@/api/apis'
 import type {
   IImConversation,
   IImMessage
 } from '@/api/tyeps/request_response/imMessageRes'
 import { userStore } from '@/stores/user'
+import { pushStore } from '@/stores/push'
 import EmojiBox from '@/components/common/dy-input/message-emoji-box.vue'
 import StartGroupChat from './start-group-chat.vue'
+
+const props = defineProps<{
+  visible?: boolean
+}>()
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -15,6 +20,7 @@ const emit = defineEmits<{
 }>()
 
 const store = userStore()
+const push = pushStore()
 
 const loading = ref(false)
 const loaded = ref(false)
@@ -340,6 +346,25 @@ const handleOpenLogin = () => {
 onMounted(() => {
   refresh()
 })
+
+// WebSocket 收到对方新私信时，刷新会话列表；若当前正打开该会话则同步刷新聊天记录
+watch(
+  () => push.messageVersion,
+  async () => {
+    if (!props.visible) return
+    push.clearMessageUpdate()
+    if (!loaded.value) return
+    const activeId = activeConversation.value?.conversation_id
+    const pushedId = push.lastMessage?.conversation_id
+    await refresh()
+    if (activeId && activeId === pushedId) {
+      const updated = conversations.value.find(
+        (item) => item.conversation_id === activeId
+      )
+      if (updated) await loadMessages(updated)
+    }
+  }
+)
 
 defineExpose({
   refresh

@@ -26,6 +26,21 @@ export const noticeStore = defineStore('notice', {
   },
 
   actions: {
+    /** 用接口或 WebSocket 返回的分组计数更新未读数 */
+    applyCounts(
+      list: Array<{ group: number; count?: number; dot_count?: number }>
+    ) {
+      if (!Array.isArray(list)) return
+      const counts: Record<number, number> = {}
+      const dotCounts: Record<number, number> = {}
+      list.forEach((item) => {
+        counts[item.group] = Number(item.count) || 0
+        dotCounts[item.group] = Number(item.dot_count) || 0
+      })
+      this.counts = counts
+      this.dotCounts = dotCounts
+    },
+
     /** 拉取各分组未读数 */
     async refreshCount() {
       if (this.loading) return
@@ -36,14 +51,7 @@ export const noticeStore = defineStore('notice', {
           need_social_count: 1
         })
         if (res?.status_code === 0 && Array.isArray(res.notice_count)) {
-          const counts: Record<number, number> = {}
-          const dotCounts: Record<number, number> = {}
-          res.notice_count.forEach((item) => {
-            counts[item.group] = Number(item.count) || 0
-            dotCounts[item.group] = Number(item.dot_count) || 0
-          })
-          this.counts = counts
-          this.dotCounts = dotCounts
+          this.applyCounts(res.notice_count)
         }
       } catch (error) {
         console.error('获取通知未读数失败:', error)
