@@ -136,6 +136,7 @@ onUnmounted(() => {
   padding: 16px 95px 16px 16px;
   width: 100%;
   color: var(--color-const-text-white);
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
 
   user-select: none;
   z-index: 12;

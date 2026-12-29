@@ -195,9 +195,7 @@ onUnmounted(() => {
   line-height: 21px;
   background-color: unset !important;
   height: 32px;
-  font-family: -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC,
-    Hiragino Sans GB, Microsoft YaHei, Helvetica Neue, Helvetica, Arial,
-    sans-serif;
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
 
   vertical-align: middle;
   width: 100%;
@@ -218,9 +216,7 @@ onUnmounted(() => {
     font-size: 14px;
     height: 32px;
     line-height: 32px;
-    font-family: -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC,
-      Hiragino Sans GB, Microsoft YaHei, Helvetica Neue, Helvetica, Arial,
-      sans-serif;
+    font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
 
     &::placeholder {
       color: rgba(255, 255, 255, 0.5);

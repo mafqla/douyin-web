@@ -162,9 +162,7 @@ const handleTabChange = (tab: string) => {
           -webkit-user-select: none;
           -ms-user-select: none;
           user-select: none;
-          font-family: -apple-system, BlinkMacSystemFont, Segoe UI, PingFang SC,
-            Hiragino Sans GB, Microsoft YaHei, Helvetica Neue, Helvetica, Arial,
-            sans-serif;
+          font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
           font-weight: 400;
           line-height: 20px;
           display: inline-block;

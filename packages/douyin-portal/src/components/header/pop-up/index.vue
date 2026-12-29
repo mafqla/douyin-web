@@ -268,9 +268,6 @@ const handleClick = () => {
                 // color: #161823;
                 color: var(--color-text-t1);
                 // color: rgba(22, 24, 35, 1);
-                font-family: sans-serif -apple-system, BlinkMacSystemFont,
-                  Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans,
-                  Droid Sans, Helvetica Neue;
                 font-family: PingFang SC, DFPKingGothicGB-Medium, sans-serif;
                 font-size: 18px;
                 font-weight: 500;
@@ -279,9 +276,7 @@ const handleClick = () => {
               .yCJWkVDx {
                 // color: rgba(22, 24, 35, 0.6);
                 color: var(--color-text-t3);
-                font-family: sans-serif -apple-system, BlinkMacSystemFont,
-                  Segoe UI, Roboto, Oxygen, Ubuntu, Cantarell, Fira Sans,
-                  Droid Sans, Helvetica Neue;
+                font-family: PingFang SC, DFPKingGothicGB-Regular, sans-serif;
                 font-size: 14px;
                 line-height: 22px;
               }

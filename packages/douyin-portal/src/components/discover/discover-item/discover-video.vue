@@ -455,7 +455,7 @@ const refreshLiveStream = () => {
     padding: 4px;
     text-align: center;
     vertical-align: middle;
-    font-family: 'PingFang SC';
+    font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
     font-size: 12px;
     font-weight: 500;
     line-height: 100%;

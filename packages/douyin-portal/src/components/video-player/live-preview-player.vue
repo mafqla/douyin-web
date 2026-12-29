@@ -1132,7 +1132,7 @@ watch(
         color: #fff;
         align-items: center;
         margin-left: 10px;
-        font-family: PingFang SC;
+        font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
         font-size: 20px;
         font-style: normal;
         font-weight: 500;

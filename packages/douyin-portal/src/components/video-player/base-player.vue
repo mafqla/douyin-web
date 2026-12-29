@@ -652,6 +652,7 @@ const emit = defineEmits<{
 .base-player {
   // position: relative;
   background: transparent;
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
 }
 </style>
 
@@ -709,6 +710,12 @@ xg-start-inner {
 // 滑块里的网页内全屏改为相对 .carousel-item 绝对定位铺满（外层 #slidelist 已经 fixed 铺满视口）
 .carousel .xgplayer.xgplayer-is-cssfullscreen {
   position: absolute !important;
+}
+
+.xgplayer,
+.xgplayer.xgplayer,
+.xgplayer.xgplayer * {
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif !important;
 }
 
 .xgplayer {
