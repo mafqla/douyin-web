@@ -10,6 +10,10 @@ import { useSidebarStore } from '@/stores/sidebar'
 const props = defineProps<{
   // 外部传入的视频列表（初始列表）
   videoList: IAwemeInfo[]
+  // 叠加在全屏弹框之上打开时，直接传入要播放的作品 id（不使用路由的 modal_id）
+  awemeId?: string
+  // 是否为叠加层：只在自己的 props.videoList 内切换，不写路由、不改全局播放索引
+  overlay?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -24,8 +28,26 @@ const router = useRouter()
 const control = videosCtrolStore()
 const sidebarStore = useSidebarStore()
 
-// 从路由参数获取 modal_id
-const modalId = computed(() => route.query.modal_id as string)
+// 叠加层内部维护的作品 id（不写路由，避免两层抢同一个 modal_id）
+const localModalId = ref<string | null>(props.awemeId ?? null)
+
+watch(
+  () => props.awemeId,
+  (id) => {
+    if (props.overlay && id) localModalId.value = id
+  }
+)
+
+// 从路由参数获取 modal_id；叠加层改用传入的 awemeId
+const modalId = computed<string>(() => {
+  if (props.overlay) return localModalId.value || props.awemeId || ''
+  return (route.query.modal_id as string) || ''
+})
+
+// 叠加层的切换列表就是外部传入的列表
+const overlayVideoList = computed<IAwemeInfo[]>(() =>
+  props.overlay ? props.videoList || [] : []
+)
 
 // 当前用于切换的列表类型（由 activeTab 决定，但排除 comment）
 const activeListType = computed<
@@ -64,6 +86,7 @@ const getListByType = (
 
 // 当前用于上下切换的视频列表
 const activeVideoList = computed(() => {
+  if (props.overlay) return overlayVideoList.value
   return getListByType(activeListType.value)
 })
 
@@ -105,6 +128,11 @@ let isInternalUpdate = false
 
 // 切换到指定视频（通过 URL）
 const switchToVideo = (awemeId: string) => {
+  // 叠加层不写路由，只更新自己的内部 id
+  if (props.overlay) {
+    localModalId.value = awemeId
+    return
+  }
   router.replace({
     path: route.path,
     query: {
@@ -116,6 +144,8 @@ const switchToVideo = (awemeId: string) => {
 
 // 初始化 store 状态
 const initStoreState = () => {
+  // 叠加层不改动全局播放索引，避免影响底层弹框的当前视频
+  if (props.overlay) return
   const idx = currentIndexInActiveList.value
   // 只有当前视频在列表中时才更新索引，否则保持 URL 中的 modal_id
   if (idx >= 0) {
@@ -143,6 +173,7 @@ const initStoreState = () => {
 watch(
   () => sidebarStore.activeTab,
   () => {
+    if (props.overlay) return
     // 评论和合集 tab 不处理
     if (
       sidebarStore.activeTab === 'comment' ||
@@ -181,6 +212,7 @@ const isInitialized = ref(false)
 watch(
   () => control.activeVideoIndex,
   (newIndex) => {
+    if (props.overlay) return
     if (isInternalUpdate || !isInitialized.value) return
 
     const targetVideo = activeVideoList.value[newIndex]
@@ -202,6 +234,7 @@ watch(
 watch(
   () => modalId.value,
   () => {
+    if (props.overlay) return
     const idx = currentIndexInActiveList.value
     if (idx >= 0 && idx !== control.activeVideoIndex) {
       isInternalUpdate = true
@@ -216,6 +249,7 @@ watch(
 watch(
   () => activeVideoList.value.length,
   (newLen) => {
+    if (props.overlay) return
     if (newLen === 0) return
 
     control.videosNum = newLen
@@ -233,14 +267,26 @@ watch(
   }
 )
 
+// 叠加层内部切换（只在 props.videoList 内移动，不碰全局索引）
+const moveOverlay = (delta: number) => {
+  const list = overlayVideoList.value
+  if (list.length === 0) return
+  const current = list.findIndex((v) => v.aweme_id === modalId.value)
+  const next = (current < 0 ? 0 : current) + delta
+  if (next < 0 || next >= list.length) return
+  localModalId.value = list[next].aweme_id
+}
+
 // 键盘事件处理
 const handleKeydown = (event: KeyboardEvent) => {
   if (event.key === 'ArrowUp') {
     event.preventDefault()
-    control.handlePrev()
+    if (props.overlay) moveOverlay(-1)
+    else control.handlePrev()
   } else if (event.key === 'ArrowDown') {
     event.preventDefault()
-    control.handleNext()
+    if (props.overlay) moveOverlay(1)
+    else control.handleNext()
   } else if (event.key === 'Escape') {
     handleClose()
   }
@@ -261,10 +307,12 @@ const handleWheel = (event: WheelEvent) => {
 
   if (event.deltaY > 50) {
     lastWheelTime = now
-    control.handleNext()
+    if (props.overlay) moveOverlay(1)
+    else control.handleNext()
   } else if (event.deltaY < -50) {
     lastWheelTime = now
-    control.handlePrev()
+    if (props.overlay) moveOverlay(-1)
+    else control.handlePrev()
   }
 }
 
@@ -272,6 +320,8 @@ const handleWheel = (event: WheelEvent) => {
 let savedScrollY = 0
 // 保存打开 modal 前的侧边栏状态
 let savedIsShowSidebar = false
+// 保存打开 modal 前的 body 内联样式（推荐页本身会将 body 设为 fixed）
+let savedBodyStyle = { position: '', width: '', top: '' }
 
 // 组件挂载时
 onMounted(() => {
@@ -282,7 +332,12 @@ onMounted(() => {
   savedIsShowSidebar = control.isShowSidebar
   control.isShowSidebar = true
 
-  // 设置 body 为 position:fixed 防止背景滚动，同时保持视觉位置
+  // 保存 body 原始内联样式，再设置 position:fixed 防止背景滚动
+  savedBodyStyle = {
+    position: document.body.style.position,
+    width: document.body.style.width,
+    top: document.body.style.top
+  }
   document.body.style.position = 'fixed'
   document.body.style.width = '100%'
   document.body.style.top = `-${savedScrollY}px`
@@ -302,10 +357,10 @@ onMounted(() => {
 
 // 组件销毁时
 onBeforeUnmount(() => {
-  // 先移除 fixed 样式
-  document.body.style.position = ''
-  document.body.style.width = ''
-  document.body.style.top = ''
+  // 恢复打开前的 body 样式
+  document.body.style.position = savedBodyStyle.position
+  document.body.style.width = savedBodyStyle.width
+  document.body.style.top = savedBodyStyle.top
 
   // 恢复滚动位置
   window.scrollTo(0, savedScrollY)
@@ -318,26 +373,28 @@ onBeforeUnmount(() => {
   document.removeEventListener('wheel', handleWheel)
 })
 
-// 关闭弹框，移除 URL 的 modal_id 参数
+// 关闭弹框，移除 URL 的 modal_id 参数（叠加层只销毁自己，不动路由）
 const handleClose = () => {
   // 获取当前播放的视频 ID
   const currentAwemeId = modalId.value
 
-  // 创建新的 query 对象，移除 modal_id
-  const newQuery = { ...route.query }
-  delete newQuery.modal_id
+  if (!props.overlay) {
+    // 创建新的 query 对象，移除 modal_id
+    const newQuery = { ...route.query }
+    delete newQuery.modal_id
 
-  router.replace({
-    path: route.path,
-    query: newQuery
-  })
+    router.replace({
+      path: route.path,
+      query: newQuery
+    })
+  }
 
   emit('close', currentAwemeId)
 }
 </script>
 
 <template>
-  <div class="sidebar-modal-player">
+  <div class="sidebar-modal-player" :class="{ 'is-overlay': props.overlay }">
     <Loading
       :show="loading"
       :isShowText="true"
@@ -355,6 +412,8 @@ const handleClose = () => {
           :awemeInfo="currentAweme"
           :isPlay="true"
           :showSwiperControl="true"
+          :loop="true"
+          :loop-control="true"
           class="single-player"
         />
       </div>
@@ -378,6 +437,11 @@ const handleClose = () => {
   z-index: 2000;
   background-color: #000;
   animation: modal-fade-in 0.25s ease-out;
+
+  // 叠加在全屏列表弹框之上时，保证盖住底层播放器与控件
+  &.is-overlay {
+    z-index: 2400;
+  }
 
   .close-btn {
     position: fixed;

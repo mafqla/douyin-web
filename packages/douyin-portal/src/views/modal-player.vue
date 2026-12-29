@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import SwiperVideo from '@/components/swiper/swiper-video.vue'
 import { Loading } from '@/components/common'
+import SidebarModalPlayer from '@/views/sidebar-modal-player.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
+import apis from '@/api/apis'
 import { videosCtrolStore } from '@/stores/videos-control'
+import { useSidebarStore } from '@/stores/sidebar'
 
 const props = defineProps<{
   // 外部传入的视频列表
   videoList: IAwemeInfo[]
   // 是否还有更多数据
   hasMore?: boolean
+  // 是否暂停底层视频（叠加层打开时暂停，关闭后恢复播放）
+  paused?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -23,9 +28,17 @@ const emit = defineEmits<{
 const route = useRoute()
 const router = useRouter()
 const control = videosCtrolStore()
+const sidebarStore = useSidebarStore()
 
 // 从路由参数获取 modal_id
 const modalId = computed(() => route.query.modal_id as string)
+
+// 叠加层播放的作品 id（由侧栏列表项点击写入 store）
+const overlayAwemeId = computed(() => sidebarStore.overlayAwemeId)
+// 叠加层来源列表
+const overlayVideoList = computed(() => sidebarStore.overlayVideoList)
+// 叠加层打开时暂停底层视频
+const isPaused = computed(() => Boolean(props.paused) || Boolean(overlayAwemeId.value))
 
 // 内部使用的视频列表
 const list = ref<IAwemeInfo[]>([])
@@ -33,57 +46,75 @@ const loading = ref(true)
 // 初始视频索引
 const initialIndex = ref(0)
 
-// 根据 modal_id 初始化视频列表，保持原顺序，设置初始索引
-const initVideoList = () => {
-  if (!props.videoList || props.videoList.length === 0) {
-    loading.value = false
-    return
+// 列表里没有目标视频时，单独取视频详情插到最前面，保证点开的作品能播放
+const fetchStandaloneVideo = async (awemeId: string) => {
+  try {
+    const res: any = await apis.getVideoDetail(awemeId)
+    const detail = res?.aweme_detail
+    if (!detail) return -1
+    list.value = [
+      detail,
+      ...list.value.filter((v) => v.aweme_id !== detail.aweme_id)
+    ]
+    return 0
+  } catch (err) {
+    return -1
+  }
+}
+
+// 根据 modal_id 定位视频：数据未就绪时保持 loading，等 videoList 到达后再次调用
+const applyModalId = async () => {
+  const id = modalId.value
+  if (!id) return
+
+  if (list.value.length === 0) {
+    if (!props.videoList || props.videoList.length === 0) return
+    list.value = [...props.videoList]
   }
 
-  // 保持原列表顺序
-  list.value = [...props.videoList]
+  let index = list.value.findIndex((v) => v.aweme_id === id)
+  if (index < 0) {
+    index = await fetchStandaloneVideo(id)
+  }
 
-  // 找到当前视频的索引
-  const currentIndex = props.videoList.findIndex(
-    (item) => item.aweme_id === modalId.value
-  )
-
-  // 设置初始索引，如果没找到则默认为 0
-  initialIndex.value = currentIndex === -1 ? 0 : currentIndex
-
-  // 设置 store 的初始索引
+  initialIndex.value = index < 0 ? 0 : index
   control.activeVideoIndex = initialIndex.value
   control.videosNum = list.value.length
   loading.value = false
 }
 
-// 监听 modalId 变化，重新初始化列表
+// videoList 同步：首次数据到达时完成初始化并定位，后续加载更多只按 aweme_id 去重追加
+const syncVideoList = () => {
+  const incoming = props.videoList ? [...props.videoList] : []
+  if (incoming.length === 0) return
+  if (list.value.length === 0) {
+    applyModalId()
+    return
+  }
+  const existingIds = new Set(list.value.map((v) => v.aweme_id))
+  const newVideos = incoming.filter((v) => !existingIds.has(v.aweme_id))
+  if (newVideos.length > 0) {
+    list.value = [...list.value, ...newVideos]
+    control.videosNum = list.value.length
+  }
+}
+
+// 监听 modalId 变化（点击其它作品、侧栏列表切换），重新定位
 watch(
   () => modalId.value,
-  () => {
-    if (modalId.value && props.videoList && props.videoList.length > 0) {
-      control.reset()
-      initVideoList()
-    }
+  (id) => {
+    if (!id) return
+    control.reset()
+    applyModalId()
   },
   { immediate: true }
 )
 
-// 监听 videoList 变化
-watch(
-  () => props.videoList,
-  (newList) => {
-    if (newList && newList.length > 0) {
-      // 追加新视频到列表中（保持已有视频不变）
-      const existingIds = new Set(list.value.map((v) => v.aweme_id))
-      const newVideos = newList.filter((v) => !existingIds.has(v.aweme_id))
-      if (newVideos.length > 0) {
-        list.value = [...list.value, ...newVideos]
-        control.videosNum = list.value.length
-      }
-    }
-  }
-)
+// 监听 videoList 引用变化（父组件换数组）
+watch(() => props.videoList, syncVideoList, { flush: 'post' })
+
+// 监听 videoList 长度变化（父组件原地 push 不换引用时也能感知）
+watch(() => props.videoList?.length ?? 0, syncVideoList, { immediate: true })
 
 // 监听 hasMore 和 activeVideoIndex 变化，控制下一个按钮的禁用状态
 watch(
@@ -115,6 +146,8 @@ const savedScrollY = ref(0)
 
 // 组件挂载时
 onMounted(() => {
+  // 标记全屏列表弹框已打开，侧栏列表项点击时改为叠加侧栏弹框
+  sidebarStore.isModalPlayerOpen = true
   // 保存当前滚动位置
   savedScrollY.value = window.scrollY
   // 设置 body 为 position:fixed 防止背景滚动
@@ -125,6 +158,8 @@ onMounted(() => {
 
 // 组件销毁时，去除 body 的 position:fixed 并恢复滚动位置
 onBeforeUnmount(() => {
+  sidebarStore.isModalPlayerOpen = false
+  sidebarStore.closeOverlay()
   document.body.style.position = ''
   document.body.style.width = ''
   document.body.style.top = ''
@@ -170,9 +205,19 @@ const handleClose = () => {
           :videoList="list"
           :showSwiperControl="true"
           :isModal="true"
+          :paused="isPaused"
         />
       </div>
     </Loading>
+
+    <!-- 叠加层：侧栏「TA的作品/相关推荐/合集/收藏夹」点作品时在其上打开，底层暂停 -->
+    <SidebarModalPlayer
+      v-if="overlayAwemeId"
+      overlay
+      :awemeId="overlayAwemeId"
+      :videoList="overlayVideoList"
+      @close="sidebarStore.closeOverlay()"
+    />
   </div>
 </template>
 

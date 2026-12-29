@@ -17,23 +17,43 @@ const sidebarStore = useSidebarStore()
 const showNotSeenTag = computed(() =>
   sidebarStore.isNotSeen(props.item.aweme_id)
 )
+// 图文/图集作品在缩略图右上角显示图集图标
+const isImageText = computed(
+  () =>
+    props.item.aweme_type === 68 ||
+    (Array.isArray(props.item.images) && props.item.images.length > 1)
+)
 const route = useRoute()
 const router = useRouter()
 
-// 点击切换视频
+// 点击切换视频 / 在推荐页点击作品打开弹框
 const handleClick = (e: Event) => {
   e.preventDefault()
-  // 如果已经是当前播放的视频，不做任何操作
-  if (props.item.aweme_id === props.aweme_id) return
 
-  // 更新 URL 的 modal_id 参数来切换视频
+  // 全屏列表弹框（ModalPlayer）打开时，点击列表项改为在其上叠加侧栏弹框，
+  // 底层弹框保持原视频与索引，关闭叠加层后继续播放
+  if (sidebarStore.isModalPlayerOpen) {
+    sidebarStore.openOverlay(props.item.aweme_id, sidebarStore.currentVideoList)
+    return
+  }
+
+  // 弹框内已经是当前播放的视频，不做任何操作；推荐页点击当前作品仍可打开弹框
+  if (props.item.aweme_id === props.aweme_id && route.query.modal_id) return
+
+  const query = {
+    ...route.query,
+    modal_id: props.item.aweme_id
+  }
+
   if (route.query.modal_id) {
     router.replace({
       path: route.path,
-      query: {
-        ...route.query,
-        modal_id: props.item.aweme_id
-      }
+      query
+    })
+  } else {
+    router.push({
+      path: route.path,
+      query
     })
   }
 }
@@ -63,6 +83,26 @@ const handleClick = (e: Event) => {
               >
                 置顶
               </span>
+            </div>
+          </div>
+          <div class="user-video-type-tag" v-if="isImageText">
+            <div class="video-item-tag-icon">
+              <svg
+                width="12"
+                height="12"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 12 12"
+              >
+                <path
+                  d="M1.455 0C.65 0 0 .651 0 1.455V8c0 .803.651 1.455 1.455 1.455H8c.803 0 1.455-.652 1.455-1.455V1.455C9.455.65 8.803 0 8 0H1.455z"
+                  fill="#fff"
+                ></path>
+                <path
+                  d="M4 12a1.455 1.455 0 0 1-1.455-1.454h5.819a2.182 2.182 0 0 0 2.181-2.182V2.545C11.35 2.545 12 3.197 12 4v5.09A2.909 2.909 0 0 1 9.09 12H4z"
+                  fill="#fff"
+                ></path>
+              </svg>
             </div>
           </div>
           <span class="author-card-user-video-like">
@@ -173,6 +213,29 @@ const handleClick = (e: Event) => {
           }
         }
 
+        .user-video-type-tag {
+          position: absolute;
+          top: 4px;
+          right: 4px;
+          z-index: 2;
+          pointer-events: none;
+
+          .video-item-tag-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(0, 0, 0, 0.4);
+
+            svg {
+              display: block;
+            }
+          }
+        }
+
         .author-card-user-video-like {
           bottom: 4px;
           font-size: 12px;
@@ -227,6 +290,7 @@ const handleClick = (e: Event) => {
       overflow: hidden;
       backdrop-filter: blur(12px);
       border-radius: 4px;
+      pointer-events: none;
 
       .side-playing-content {
         height: 24px;
@@ -307,24 +371,4 @@ const handleClick = (e: Event) => {
   }
 }
 
-@media screen and (min-width: 1440px) and (max-width: 2560px) {
-  .author-card-user-video-like {
-    font-size: calc(0.357143vw + 6.85714px) !important;
-
-    .icon {
-      width: calc(0.892857vw + 1.14286px) !important;
-      height: calc(0.892857vw + 1.14286px) !important;
-    }
-  }
-}
-@media screen and (max-width: 2560px) {
-  .author-card-user-video-like {
-    font-size: 16px !important;
-
-    .icon {
-      width: 24px !important;
-      height: 24px !important;
-    }
-  }
-}
 </style>

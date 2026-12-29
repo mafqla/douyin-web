@@ -103,6 +103,12 @@ const loadMore = () => {
   getVideoRelated(true)
 }
 
+// 全屏列表弹框打开时，点击相关推荐项改为在其上叠加侧栏弹框
+const handleItemClick = (awemeId: string) => {
+  if (!awemeId || awemeId === props.awemeId) return
+  sidebarStore.openOverlay(awemeId, sidebarStore.relatedVideoList)
+}
+
 // 监听 awemeId 变化
 watch(
   () => props.awemeId,
@@ -138,6 +144,8 @@ onMounted(() => {
           :userName="item.author?.nickname"
           :sec_uid="item.author?.sec_uid"
           :isPlaying="isPlaying"
+          :disableLink="sidebarStore.isModalPlayerOpen"
+          @click="handleItemClick(item.aweme_id)"
         />
         <Loading :show="isLoadingMore" />
         <list-footer v-if="!hasMore && combinedList.length > 0" />

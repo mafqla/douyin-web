@@ -47,6 +47,25 @@ export const useSidebarStore = defineStore('sidebar', () => {
   // 当前用户的 sec_uid（用于判断是否是同一个用户）
   const currentUserSecUid = ref<string | undefined>(undefined)
 
+  // 全屏列表弹框（ModalPlayer）是否正在显示：用于侧栏列表项点击时判断是否叠加侧栏弹框
+  const isModalPlayerOpen = ref(false)
+
+  // 叠加层（sidebar-modal-player）播放的作品 id 与其来源列表
+  const overlayAwemeId = ref<string | null>(null)
+  const overlayVideoList = shallowRef<IAwemeInfo[]>([])
+
+  // 在全屏列表弹框之上叠加打开侧栏弹框
+  const openOverlay = (awemeId: string, list: IAwemeInfo[]) => {
+    overlayVideoList.value = Array.isArray(list) ? [...list] : []
+    overlayAwemeId.value = awemeId
+  }
+
+  // 关闭叠加层（底层弹框保持原视频与索引）
+  const closeOverlay = () => {
+    overlayAwemeId.value = null
+    overlayVideoList.value = []
+  }
+
   // 当前活动 tab 的视频列表
   const currentVideoList = computed(() => {
     switch (activeTab.value) {
@@ -215,6 +234,11 @@ export const useSidebarStore = defineStore('sidebar', () => {
     currentUserVerificationType,
     currentUserSecUid,
     setCurrentUserVerificationType,
-    clearCurrentUserVerificationType
+    clearCurrentUserVerificationType,
+    isModalPlayerOpen,
+    overlayAwemeId,
+    overlayVideoList,
+    openOverlay,
+    closeOverlay
   }
 })

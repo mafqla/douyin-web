@@ -52,7 +52,7 @@ const normalizeKey = (event: KeyboardEvent): string => {
  * Z 赞/取消赞 | X 评论 | C 收藏/取消收藏 | V 复制分享口令 | J 清屏 | K 自动连播
  * R 不感兴趣（直播间为刷新直播）| F 进入作者主页 | G 关注/取消关注 | Shift+F 抖音搜索
  * Shift+Q 一键关闭当前页 | ↑↓ 上下翻页 | ←→ 快进快退 | 空格 暂停 | Y 网页内全屏 | H 全屏
- * L 稍后再看 | Shift± 音量调整 | N 相关推荐 | ESC 退出全屏/关闭侧边栏
+ * L 稍后再看 | U 小窗模式 | Shift± 音量调整 | N 相关推荐 | ESC 退出全屏/关闭侧边栏
  *
  * ? 呼出快捷键列表 / ESC 关闭列表 由 shortcut-keys-dialog.vue 全局处理
  */
@@ -226,9 +226,15 @@ export const useKeyboardNavigation = (
     return false
   }
 
+  let lastSpaceAt = 0
+  let pendingSpaceTimer: ReturnType<typeof setTimeout> | null = null
+
   const handleKeyDown = (event: KeyboardEvent) => {
     // 已被其他监听处理过的按键不再重复处理
     if (event.defaultPrevented) return
+
+    // 叠加层（侧栏弹框）打开时，按键只交给叠加层处理，避免影响底层的视频和索引
+    if (sidebarStore.overlayAwemeId) return
 
     const target = event.target as HTMLElement | null
     const isEditable = Boolean(
@@ -277,9 +283,26 @@ export const useKeyboardNavigation = (
         if (player) player.seekBy(-SEEK_STEP)
         break
       }
-      case ' ':
-        getActivePlayer()?.togglePlay()
+      case ' ': {
+        const now = Date.now()
+        if (now - lastSpaceAt <= 300) {
+          lastSpaceAt = 0
+          if (pendingSpaceTimer) {
+            clearTimeout(pendingSpaceTimer)
+            pendingSpaceTimer = null
+          }
+          toggleLike()
+        } else {
+          lastSpaceAt = now
+          if (pendingSpaceTimer) clearTimeout(pendingSpaceTimer)
+          pendingSpaceTimer = setTimeout(() => {
+            pendingSpaceTimer = null
+            lastSpaceAt = 0
+            getActivePlayer()?.togglePlay()
+          }, 280)
+        }
         break
+      }
       case 'z':
         if (shift) {
           handled = false
@@ -335,11 +358,14 @@ export const useKeyboardNavigation = (
       case 'l':
         getActivePlayer()?.triggerWatchLater()
         break
+      case 'u':
+        getActivePlayer()?.toggleMiniWin()
+        break
       case 'n':
         toggleRelated()
         break
       case 'b':
-        Toast.info('当前版本暂不支持弹幕')
+        getActivePlayer()?.toggleDanmaku()
         break
       case '+':
       case '=':
@@ -368,5 +394,9 @@ export const useKeyboardNavigation = (
 
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', handleKeyDown, true)
+    if (pendingSpaceTimer) {
+      clearTimeout(pendingSpaceTimer)
+      pendingSpaceTimer = null
+    }
   })
 }
