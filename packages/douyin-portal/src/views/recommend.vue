@@ -1,16 +1,67 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import {
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch
+} from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import SwiperControl from '@/components/swiper/swiper-control.vue'
 import SwiperVideo from '@/components/swiper/swiper-video.vue'
+import SidebarModalPlayer from '@/views/sidebar-modal-player.vue'
 import { videosCtrolStore } from '@/stores/videos-control'
-import { useRouter } from 'vue-router'
+import { useSidebarStore } from '@/stores/sidebar'
 import apis from '@/api/apis'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 
 const loading = ref(true)
 const list = ref<IAwemeInfo[]>([])
 const control = videosCtrolStore()
+const sidebarStore = useSidebarStore()
 const message = ref('')
+const route = useRoute()
+
+// 推荐页点击 TA的作品/相关推荐等列表中的作品时，通过 modal_id 打开右侧栏弹框
+const showModalPlayer = ref(Boolean(route.query.modal_id))
+
+// 打开弹框前保存推荐列表的播放状态，关闭后恢复，避免被作品列表索引覆盖
+let savedRecommendState: {
+  activeVideoIndex: number
+  videosNum: number
+  stopScroll: boolean
+  translateY: number
+} | null = null
+
+watch(
+  () => route.query.modal_id,
+  (newModalId, oldModalId) => {
+    if (newModalId && !oldModalId) {
+      savedRecommendState = {
+        activeVideoIndex: control.activeVideoIndex,
+        videosNum: control.videosNum,
+        stopScroll: control.stopScroll,
+        translateY: control.translateY
+      }
+      showModalPlayer.value = true
+    } else if (!newModalId && oldModalId) {
+      showModalPlayer.value = false
+      nextTick(() => {
+        if (!savedRecommendState) return
+        control.videosNum = savedRecommendState.videosNum
+        control.activeVideoIndex = savedRecommendState.activeVideoIndex
+        control.stopScroll = savedRecommendState.stopScroll
+        control.translateY = savedRecommendState.translateY
+        savedRecommendState = null
+      })
+    }
+  },
+  { flush: 'sync' }
+)
+
+const handleModalClose = () => {
+  // 路由更新由 SidebarModalPlayer 处理，这里只负责同步推荐页状态
+}
 
 // 获取数据（追加模式）
 const getData = async (count: number, refresh_index: number) => {
@@ -72,9 +123,14 @@ const router = useRouter()
         <swiper-control />
       </div>
       <div class="slide-list" id="slidelist">
-        <swiper-video :videoList="list" />
+        <swiper-video :videoList="list" :paused="showModalPlayer" />
       </div>
     </Loading>
+    <SidebarModalPlayer
+      v-if="showModalPlayer"
+      :videoList="sidebarStore.currentVideoList"
+      @close="handleModalClose"
+    />
   </div>
 </template>
 
