@@ -1,0 +1,128 @@
+.xgplayer-loop-playback {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  margin: 0 4px;
+  color: #e4e4e6 !important;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  cursor: pointer;
+  user-select: none;
+
+  // 触发按钮本身没有底色，悬停时也不加高亮块
+  .xgplayer-loop-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 32px;
+  }
+
+  .xgplayer-loop-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: currentColor;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  .xgplayer-loop-label {
+    white-space: nowrap;
+    color: inherit;
+  }
+
+  // 悬停（触碰）即展开的竖向弹层（尺寸按抖音网页版 1.5 倍缩放截图折算）
+  .xgplayer-loop-menu {
+    display: none;
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 9px);
+    transform: translateX(-50%);
+    box-sizing: border-box;
+    width: 120px;
+    padding: 13px 11px 10px 12px;
+    border-radius: 8px;
+    background: #252632;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 15px;
+    cursor: default;
+    z-index: 30;
+
+    // 补一块透明热区，鼠标从按钮穿到弹层时不会因中间空隙收起
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -9px;
+      height: 9px;
+    }
+  }
+
+  &.is-open .xgplayer-loop-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .xgplayer-loop-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 8px 0 16px;
+    border-radius: 6px;
+    color: rgba(255, 255, 255, 0.9);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+
+    &:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    &.is-active {
+      background-color: rgba(255, 255, 255, 0.07);
+      color: #fff;
+    }
+  }
+
+  .xgplayer-loop-item-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    color: currentColor;
+
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  }
+
+  .xgplayer-loop-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-top: 11px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 15px;
+  }
+}
