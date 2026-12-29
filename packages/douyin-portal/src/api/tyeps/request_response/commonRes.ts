@@ -37,6 +37,10 @@ export interface IDanmakuListRes extends ICommonRes {
   cursor?: number | string
   /** 弹幕总数 */
   total?: number
+  /** 当前分段开始时间（毫秒） */
+  start_time?: number
+  /** 当前分段结束时间（毫秒） */
+  end_time?: number
 }
 
 /**

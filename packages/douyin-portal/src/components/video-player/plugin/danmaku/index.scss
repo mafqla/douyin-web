@@ -1,0 +1,1089 @@
+.xgplayer {
+  .douyin-danmaku-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+    flex: 1 1 0%;
+    min-width: 220px;
+    max-width: 678px;
+    height: 36px;
+    margin: 0 32px 0 16px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+    z-index: 15;
+    box-sizing: border-box;
+    overflow: visible;
+
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .douyin-danmaku-icon-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      margin: 0 12px 0 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      transition: color 0.15s ease, opacity 0.15s ease;
+
+      svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      &:hover {
+        color: #fff;
+      }
+    }
+
+    .douyin-danmaku-toggle {
+      .douyin-danmaku-toggle-icon.is-on {
+        display: block;
+      }
+
+      .douyin-danmaku-toggle-icon.is-off {
+        display: none;
+      }
+    }
+
+    &[data-state='inactive'] .douyin-danmaku-toggle,
+    &.is-off .douyin-danmaku-toggle {
+      .douyin-danmaku-toggle-icon.is-on {
+        display: none;
+      }
+
+      .douyin-danmaku-toggle-icon.is-off {
+        display: block;
+      }
+    }
+
+    .douyin-danmaku-setting-btn {
+      &.is-active {
+        color: #fff;
+      }
+    }
+
+    .douyin-danmaku-tooltip {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      width: max-content;
+      max-width: none;
+      gap: 6px;
+      height: 30px;
+      padding: 0 9px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 30px;
+      white-space: nowrap;
+      word-break: keep-all;
+      background: #252632;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 60;
+
+      .douyin-danmaku-tooltip-text {
+        display: inline-block;
+        white-space: nowrap;
+      }
+
+      kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 3px;
+        color: #161823;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        background: #fff;
+        border-radius: 4px;
+      }
+    }
+
+    .douyin-danmaku-icon-btn:hover .douyin-danmaku-tooltip {
+      display: inline-flex;
+    }
+
+    .douyin-danmaku-setting-btn:hover .douyin-danmaku-tooltip {
+      display: none;
+    }
+
+    .douyin-danmaku-input-wrap {
+      display: flex;
+      align-items: center;
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 34px;
+      padding: 2px 2px 2px 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      transition: opacity 0.15s ease, background 0.15s ease;
+
+      &:focus-within {
+        background: rgba(255, 255, 255, 0.16);
+      }
+    }
+
+    &.is-off .douyin-danmaku-input-wrap {
+      opacity: 0.55;
+    }
+
+    .douyin-danmaku-emoji-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      margin: 0 4px 0 0;
+      color: rgba(255, 255, 255, 0.9);
+      background: transparent;
+      border: 0;
+      outline: none;
+      cursor: pointer;
+
+      svg {
+        display: block;
+      }
+
+      &:hover,
+      &.is-active {
+        color: #fff;
+      }
+    }
+
+    .douyin-danmaku-input {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 22px;
+      padding: 0;
+      margin: 0;
+      color: rgba(255, 255, 255, 0.95);
+      font-family: inherit;
+      font-size: 14px;
+      line-height: 22px;
+      white-space: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      outline: none;
+      border: none;
+      background: transparent;
+      caret-color: #fe2c55;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      &:empty::before {
+        content: attr(data-placeholder);
+        color: rgba(255, 255, 255, 0.7);
+        pointer-events: none;
+      }
+
+      &.is-error {
+        color: #ff6b81;
+      }
+
+      img.douyin-danmaku-emoji-inline {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        margin: 0 1px;
+        vertical-align: -5px;
+        object-fit: contain;
+        pointer-events: none;
+      }
+    }
+
+    .douyin-danmaku-send {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 60px;
+      height: 30px;
+      margin-left: 6px;
+      padding: 0;
+      border: none;
+      outline: none;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.9);
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 20px;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.22);
+      }
+
+      &:active {
+        background: rgba(255, 255, 255, 0.28);
+      }
+
+      &.is-loading {
+        opacity: 0.6;
+        pointer-events: none;
+      }
+    }
+
+    .douyin-danmaku-settings {
+      position: absolute;
+      left: -82px;
+      bottom: 37px;
+      width: 254px;
+      padding: 0;
+      background: #252632;
+      border-radius: 16px;
+      color: #fff;
+      font-size: 12px;
+      z-index: 50;
+      overflow: visible;
+      text-align: left;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 12px;
+      }
+
+      .douyin-danmaku-settings-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 9px 16px;
+      }
+
+      .douyin-danmaku-settings-title {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 14px;
+        font-weight: 500;
+        line-height: 22px;
+      }
+
+      .douyin-danmaku-settings-reset {
+        display: flex;
+        align-items: center;
+        padding: 0;
+        color: rgba(255, 255, 255, 0.8);
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 20px;
+        background: transparent;
+        border: 0;
+        outline: none;
+        cursor: pointer;
+
+        svg {
+          display: block;
+          width: 13px;
+          height: 12px;
+        }
+
+        span {
+          margin-left: 4.5px;
+        }
+
+        &:hover {
+          color: rgba(255, 255, 255, 0.9);
+        }
+      }
+
+      .douyin-danmaku-settings-divider {
+        height: 0;
+        margin: 0 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        background: none;
+      }
+
+      .douyin-danmaku-settings-list {
+        margin: 12px 16px 11px;
+        padding: 0;
+      }
+
+      .douyin-danmaku-setting-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+
+      .douyin-danmaku-setting-label {
+        flex: 0 0 auto;
+        margin-right: 8px;
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 12px;
+        line-height: 20px;
+      }
+
+      .douyin-danmaku-setting-val {
+        flex: 0 0 auto;
+        min-width: 28px;
+        margin-left: 8px;
+        text-align: right;
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 12px;
+        line-height: 20px;
+        white-space: nowrap;
+      }
+
+      .douyin-danmaku-slider-wrap {
+        position: relative;
+        flex: 0 0 120px;
+        width: 120px;
+        height: 20px;
+        margin: 0;
+      }
+
+      .douyin-danmaku-slider-rail {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        height: 4px;
+        background: rgba(255, 255, 255, 0.22);
+        border-radius: 2px;
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+
+      .douyin-danmaku-slider-track {
+        position: absolute;
+        top: 0;
+        left: 0;
+        height: 4px;
+        background: #fe2c55;
+        border-radius: 2px;
+      }
+
+      .douyin-danmaku-slider-dots {
+        position: absolute;
+        top: 50%;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transform: translateY(-50%);
+
+        i {
+          display: block;
+          width: 4px;
+          height: 4px;
+          border-radius: 50%;
+          background: rgba(255, 255, 255, 0.55);
+
+          &.is-active {
+            background: #fff;
+          }
+        }
+      }
+
+      .douyin-danmaku-slider-input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 20px;
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        outline: none;
+        cursor: pointer;
+        -webkit-appearance: none;
+        appearance: none;
+
+        &::-webkit-slider-runnable-track {
+          height: 20px;
+          background: transparent;
+          border: none;
+        }
+
+        &::-webkit-slider-thumb {
+          width: 14px;
+          height: 14px;
+          margin-top: 3px;
+          background: #fff;
+          border: 0;
+          border-radius: 50%;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+          -webkit-appearance: none;
+          appearance: none;
+        }
+
+        &::-moz-range-track {
+          height: 20px;
+          background: transparent;
+          border: none;
+        }
+
+        &::-moz-range-thumb {
+          width: 14px;
+          height: 14px;
+          background: #fff;
+          border: 0;
+          border-radius: 50%;
+          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+        }
+      }
+
+      .douyin-danmaku-list-entry {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        height: 38px;
+        padding: 0 16px;
+        color: rgba(255, 255, 255, 0.8);
+        font-family: inherit;
+        font-size: 12px;
+        line-height: 20px;
+        background: transparent;
+        border: 0;
+        outline: none;
+        cursor: pointer;
+
+        svg {
+          display: block;
+          color: rgba(255, 255, 255, 0.6);
+        }
+
+        &:hover {
+          color: rgba(255, 255, 255, 0.9);
+
+          svg {
+            color: rgba(255, 255, 255, 0.8);
+          }
+        }
+      }
+    }
+
+    .douyin-danmaku-emoji-panel {
+      position: absolute;
+      left: 72px;
+      bottom: 52px;
+      width: 380px;
+      max-width: calc(100vw - 32px);
+      height: 256px;
+      background: #252632;
+      border-radius: 16px;
+      overflow: hidden;
+      z-index: 55;
+
+      .douyin-danmaku-emoji-scroll {
+        width: 100%;
+        height: 100%;
+        overflow-x: hidden;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
+        -ms-overflow-style: none;
+        scrollbar-width: none;
+
+        &::-webkit-scrollbar {
+          display: none;
+          width: 0 !important;
+          height: 0 !important;
+        }
+      }
+
+      .douyin-danmaku-emoji-list {
+        display: grid;
+        grid-template-columns: repeat(9, 24px);
+        column-gap: 16px;
+        row-gap: 16px;
+        justify-content: start;
+        align-content: start;
+        width: 100%;
+        padding: 18px 18px 0;
+        box-sizing: border-box;
+
+        &.is-empty::before {
+          content: attr(data-empty-text);
+          grid-column: 1 / -1;
+          display: block;
+          padding: 100px 0;
+          color: rgba(255, 255, 255, 0.45);
+          font-size: 13px;
+          text-align: center;
+        }
+      }
+
+      .douyin-danmaku-emoji-item {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        margin: 0;
+        background: transparent;
+        border: 0;
+        border-radius: 0;
+        cursor: pointer;
+        transition: none;
+
+        &:hover {
+          background: transparent;
+        }
+
+        img {
+          display: block;
+          width: 24px;
+          height: 24px;
+          object-fit: contain;
+          pointer-events: none;
+          transition: transform 0.3s ease;
+
+          &::after {
+            transition: none;
+          }
+        }
+
+        &:hover img {
+          transform: scale(1.33);
+        }
+      }
+
+      .douyin-danmaku-emoji-status {
+        display: block;
+        margin: 96px auto 0;
+        padding: 0;
+        color: rgba(255, 255, 255, 0.5);
+        font-size: 13px;
+        background: transparent;
+        border: 0;
+        cursor: pointer;
+
+        &[hidden] {
+          display: none;
+        }
+      }
+    }
+  }
+
+  .xgplayer-danmu {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+    z-index: 20;
+
+    > div,
+    > .douyin-danmaku-bullet {
+      position: absolute;
+      top: 0;
+      left: 0;
+      white-space: nowrap;
+      line-height: 1.2;
+      text-align: left;
+      transform-origin: left top;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    > .douyin-danmaku-bullet {
+      img.douyin-danmaku-bullet-emoji {
+        display: inline-block;
+        width: 1.15em;
+        height: 1.15em;
+        margin: 0 1px;
+        vertical-align: -0.2em;
+        object-fit: contain;
+        pointer-events: none;
+        transition: none !important;
+        animation: none !important;
+      }
+
+      &.is-hovered {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        height: auto;
+        width: max-content;
+        max-width: none;
+        padding: 5px 12px 5px 14px;
+        color: #fff;
+        line-height: 1.4;
+        text-shadow: none !important;
+        background: rgba(37, 38, 50, 0.94);
+        border-radius: 999px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+        box-sizing: border-box;
+        white-space: nowrap;
+        cursor: default;
+        transition: none !important;
+
+        *,
+        *::before,
+        *::after {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    }
+
+    .douyin-danmaku-bubble-text {
+      display: inline-block;
+      flex: 0 0 auto;
+      margin-right: 6px;
+      color: #f1f1f3;
+      white-space: nowrap;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .douyin-danmaku-bubble-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      gap: 4px;
+      height: 30px;
+      padding: 0 7px;
+      margin: 0;
+      color: rgba(255, 255, 255, 0.86);
+      font-family: inherit;
+      font-size: 0.8em;
+      font-weight: 400;
+      line-height: 1;
+      white-space: nowrap;
+      background: transparent;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+
+      svg {
+        display: block;
+        flex: 0 0 auto;
+        width: 1.05em;
+        height: 1.05em;
+        min-width: 16px;
+        min-height: 16px;
+        pointer-events: none;
+      }
+
+      &:hover {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      &.is-liked {
+        color: #fe2c55;
+      }
+    }
+  }
+}
+
+.douyin-danmaku-list-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 99999;
+
+  &[hidden] {
+    display: none !important;
+  }
+
+  .douyin-danmaku-list-modal {
+    display: flex;
+    flex-direction: column;
+    width: 580px;
+    max-width: calc(100vw - 48px);
+    height: 540px;
+    max-height: 80vh;
+    color: #fff;
+    background: #252632;
+    border-radius: 12px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    text-align: left;
+
+    * {
+      box-sizing: border-box;
+    }
+
+    .douyin-danmaku-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 0 0 auto;
+      height: 58px;
+      padding: 0 20px;
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 24px;
+    }
+
+    .douyin-danmaku-list-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      color: rgba(255, 255, 255, 0.82);
+      background: transparent;
+      border: 0;
+      outline: none;
+      cursor: pointer;
+
+      &:hover {
+        color: #fff;
+      }
+    }
+
+    .douyin-danmaku-list-divider {
+      flex: 0 0 auto;
+      height: 1px;
+      margin: 0 20px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .douyin-danmaku-list-content {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+      padding: 0 20px 12px;
+    }
+
+    .douyin-danmaku-list-col-header {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      height: 42px;
+      color: rgba(255, 255, 255, 0.45);
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .douyin-danmaku-list-time {
+      flex: 0 0 72px;
+      width: 72px;
+    }
+
+    .douyin-danmaku-list-text {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .douyin-danmaku-list-rows {
+      flex: 1 1 auto;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
+      list-style: none;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.24) transparent;
+
+      &::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      &::-webkit-scrollbar-thumb {
+        background: rgba(255, 255, 255, 0.24);
+        border-radius: 3px;
+      }
+
+      &::-webkit-scrollbar-track {
+        background: transparent;
+      }
+    }
+
+    .douyin-danmaku-list-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 10px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .douyin-danmaku-list-row-time {
+      flex: 0 0 72px;
+      width: 72px;
+      color: rgba(255, 255, 255, 0.6);
+      font-size: 13px;
+      line-height: 20px;
+    }
+
+    .douyin-danmaku-list-row-text {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+      line-height: 20px;
+      word-break: break-word;
+
+      img.douyin-danmaku-list-emoji {
+        display: inline-block;
+        width: 20px;
+        height: 20px;
+        margin: 0 2px;
+        vertical-align: -5px;
+        object-fit: contain;
+      }
+    }
+
+    .douyin-danmaku-list-status {
+      flex: 0 0 auto;
+      padding: 12px 0 2px;
+      color: rgba(255, 255, 255, 0.4);
+      font-size: 13px;
+      line-height: 18px;
+      text-align: center;
+    }
+  }
+}
+
+// 小窗模式中隐藏弹幕栏（Document PiP 与页面内降级小窗都会带上对应 class）
+.douyin-mini-pip .douyin-danmaku-bar,
+.xgplayer-mini .douyin-danmaku-bar,
+.douyin-mini-fallback .douyin-danmaku-bar {
+  display: none !important;
+}
+
+.douyin-danmaku-report-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 100001;
+  box-sizing: border-box;
+
+  * {
+    box-sizing: border-box;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  .douyin-danmaku-report-modal {
+    position: relative;
+    width: 520px;
+    max-width: calc(100vw - 32px);
+    padding: 22px 24px 24px;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: inherit;
+    background: #252632;
+    border-radius: 16px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  }
+
+  .douyin-danmaku-report-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .douyin-danmaku-report-title {
+    color: #fff;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 26px;
+  }
+
+  .douyin-danmaku-report-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: rgba(255, 255, 255, 0.72);
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    svg {
+      display: block;
+    }
+  }
+
+  .douyin-danmaku-report-reasons {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .douyin-danmaku-report-col {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .douyin-danmaku-report-reason {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 24px;
+    padding: 0;
+    color: rgba(255, 255, 255, 0.86);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+
+    &:hover {
+      color: #fff;
+    }
+
+    .douyin-danmaku-report-radio {
+      position: relative;
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 50%;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    &.is-selected {
+      color: #fff;
+
+      .douyin-danmaku-report-radio {
+        border-color: #fe2c55;
+        background: #fe2c55;
+
+        &::after {
+          content: '';
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          width: 6px;
+          height: 6px;
+          background: #fff;
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+        }
+      }
+    }
+  }
+
+  .douyin-danmaku-report-textarea-wrap {
+    position: relative;
+    margin-bottom: 18px;
+  }
+
+  .douyin-danmaku-report-textarea {
+    display: block;
+    width: 100%;
+    height: 96px;
+    padding: 10px 12px 24px;
+    color: rgba(255, 255, 255, 0.92);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    outline: none;
+    resize: none;
+    transition: border-color 0.15s ease;
+
+    &::placeholder {
+      color: rgba(255, 255, 255, 0.4);
+    }
+
+    &:focus {
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+  }
+
+  .douyin-danmaku-report-count {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    color: rgba(255, 255, 255, 0.4);
+    font-size: 12px;
+    line-height: 16px;
+    pointer-events: none;
+  }
+
+  .douyin-danmaku-report-submit {
+    display: block;
+    width: 100%;
+    height: 40px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 500;
+    background: #fe2c55;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+
+    &:hover {
+      background: #f0244d;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.42;
+      background: #fe2c55;
+    }
+
+    &.is-loading {
+      opacity: 0.7;
+    }
+  }
+}

@@ -31,6 +31,11 @@ export default {
   danmaku_list: `/aweme/v1/web/danmaku/list/`,
   danmaku_get_v2: `/aweme/v1/web/danmaku/get_v2/`,
   danmaku_conf: `/aweme/v1/web/danmaku/conf/get/`,
+  danmaku_conf_set: `/aweme/v1/web/danmaku/conf/set/`,
+  danmaku_post_v2: `/aweme/v1/web/danmaku/post_v2/`,
+  danmaku_digg: `/aweme/v1/web/danmaku/digg/`,
+  danmaku_delete_v2: `/aweme/v1/web/danmaku/delete_v2/`,
+  danmaku_report: `/aweme/v1/web/danmaku/report/`,
   // 壁纸作品信息
   wallpaper_item: `/aweme/v1/web/wallpaper/item/`,
   // 已看作品锚点信息

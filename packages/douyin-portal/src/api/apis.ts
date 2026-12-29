@@ -1183,12 +1183,16 @@ export default {
 
   /**
    * @description 获取视频弹幕列表（分页）
-   * @param params item_id 视频 ID / cursor / count
+   * @param params item_id 视频 ID / offset 偏移量 / count 数量
    */
   getDanmakuList: (params: {
     item_id: string
+    offset?: number
     cursor?: number
     count?: number
+    group_id?: string
+    app_name?: string
+    format?: number
   }): Promise<IDanmakuListRes> => {
     return request.get(urls.danmaku_list, {
       params
@@ -1196,14 +1200,20 @@ export default {
   },
 
   /**
-   * @description 获取视频弹幕数据（旧版 / 全量接口）
-   * @param params item_id / duration 视频时长（毫秒）/ enable_topic
+   * @description 获取视频弹幕数据（按 32 秒分段拉取）
+   * @param params item_id / duration 视频时长（毫秒）/ start_time / end_time / has_total / total
    */
   getDanmakuV2: (params: {
     item_id: string
     duration?: number
+    start_time?: number
+    end_time?: number
+    has_total?: number
+    total?: number
+    authentication_token?: string
     enable_topic?: number
-  }): Promise<ICommonRes> => {
+    group_id?: string
+  }): Promise<IDanmakuListRes> => {
     return request.get(urls.danmaku_get_v2, {
       params
     })
@@ -1213,10 +1223,91 @@ export default {
    * @description 获取视频弹幕配置
    * @param {string} aweme_id 视频 ID
    */
-  getDanmakuConf: (aweme_id: string): Promise<ICommonRes> => {
+  getDanmakuConf: (
+    aweme_id: string,
+    params?: { conf_end_type?: number; hardware_concurrency?: number }
+  ): Promise<ICommonRes> => {
     return request.get(urls.danmaku_conf, {
-      params: { aweme_id }
+      params: {
+        aweme_id,
+        conf_end_type: params?.conf_end_type ?? 4,
+        hardware_concurrency: params?.hardware_concurrency ?? 8
+      }
     })
+  },
+
+  /**
+   * @description 保存视频弹幕配置
+   */
+  setDanmakuConf: (params: {
+    item_id: string
+    opacity?: number
+    font_size?: number
+    speed?: number
+    region?: number
+    simplified_mode_switch?: number | boolean
+    switch?: number | boolean
+  }): Promise<ICommonRes> => {
+    return request.post(urls.danmaku_conf_set, {
+      ...params,
+      conf_end_type: 4
+    })
+  },
+
+  /**
+   * @description 发送视频弹幕
+   */
+  postDanmaku: (params: {
+    item_id: string
+    offset_time: number
+    text: string
+    user_id?: string
+    enter_from?: string
+    previous_page?: string
+  }): Promise<ICommonRes> => {
+    return request.post(urls.danmaku_post_v2, params)
+  },
+
+  /**
+   * @description 弹幕点赞 / 取消点赞
+   * @param params danmaku_id 弹幕 ID / aweme_id 视频 ID / action_type 1 点赞 0 取消
+   */
+  diggDanmaku: (params: {
+    danmaku_id: string
+    aweme_id: string
+    action_type: 0 | 1
+    enter_from?: string
+    previous_page?: string
+  }): Promise<ICommonRes> => {
+    return request.get(urls.danmaku_digg, { params })
+  },
+
+  /**
+   * @description 删除弹幕
+   * @param params danmaku_id 弹幕 ID / user_type 1 弹幕作者 2 视频作者
+   */
+  deleteDanmaku: (params: {
+    danmaku_id: string
+    user_type?: number
+  }): Promise<ICommonRes> => {
+    return request.post(urls.danmaku_delete_v2, {
+      ...params,
+      app_name: 'aweme_pc',
+      format: 'json'
+    })
+  },
+
+  /**
+   * @description 举报弹幕
+   */
+  reportDanmaku: (params: {
+    danmaku_id: string
+    aweme_id?: string
+    reason: string
+    content?: string
+    danmaku_user_id?: string
+  }): Promise<ICommonRes> => {
+    return request.post(urls.danmaku_report, params)
   },
 
   /**
