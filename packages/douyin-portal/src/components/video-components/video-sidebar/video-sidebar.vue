@@ -342,36 +342,11 @@ watch(
   .video-sidebar {
     width: 28.5714285714%;
   }
-  .video-sidebar .related-video-card .video-tabs-bar .video-tabs-title {
-    font-size: calc(0.892857vw + 1.14286px);
-    line-height: calc(2.32143vw + 12.5714px);
-    margin-right: 13.2203%;
-  }
-
-  .video-tabs-top {
-    height: calc(2.32143vw + 12.5714px) !important;
-  }
-
-  .video-tabs-content {
-    height: calc(100% + -2.32143vw - 12.5714px) !important;
-  }
 }
 
 @media screen and (min-width: 2560px) {
   .video-sidebar {
     width: 656px;
-  }
-  .video-sidebar .related-video-card .video-tabs-bar .video-tabs-title {
-    margin-right: calc(13.2203% - 11px);
-    font-size: 24px;
-    line-height: 72px;
-  }
-
-  .video-tabs-top {
-    height: 72px !important;
-  }
-  .video-tabs-content {
-    height: calc(100% + -72px) !important;
   }
 }
 </style>

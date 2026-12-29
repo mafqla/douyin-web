@@ -41,13 +41,23 @@ const isFollow = computed(() => Boolean(userInfo.value.follow_status))
 
 // 请求用户信息
 const getUserInfo = async (user_id: string) => {
-  const { user } = await apis.getUserOtherInfo(props.user_sec_id)
-  userInfo.value = user
-  // 设置用户认证类型到 store（同时传递 sec_uid）
-  sidebarStore.setCurrentUserVerificationType(
-    user.verification_type,
-    props.user_sec_id
-  )
+  try {
+    const res = await apis.getUserOtherInfo(user_id || props.user_sec_id)
+    const user = res?.user
+    // 接口偶发返回空对象/风控失败时保留默认值，避免渲染崩溃
+    if (!user) return
+    userInfo.value = {
+      ...(userInfo.value || {}),
+      ...user
+    } as IUser
+    // 设置用户认证类型到 store（同时传递 sec_uid）
+    sidebarStore.setCurrentUserVerificationType(
+      user.verification_type ?? 0,
+      props.user_sec_id
+    )
+  } catch (error) {
+    console.warn('getUserInfo error:', error)
+  }
 }
 
 const isLoadingMore = ref(false)
@@ -321,8 +331,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  if (observer.value && target.value) {
-    observer.value.unobserve(target.value)
+  if (observer.value) {
+    if (target.value) observer.value.unobserve(target.value)
+    observer.value.disconnect()
+    observer.value = null
   }
 })
 </script>
@@ -337,9 +349,9 @@ onUnmounted(() => {
             <svg-icon icon="side-list-right" class="icon" />
           </div>
           <div class="info-number">
-            {{ useCount(userInfo.follower_count) }}粉丝
+            {{ useCount(userInfo?.follower_count ?? 0) }}粉丝
             <span></span>
-            {{ useCount(userInfo.total_favorited) }}获赞
+            {{ useCount(userInfo?.total_favorited ?? 0) }}获赞
           </div>
         </a>
       </div>
@@ -510,40 +522,4 @@ onUnmounted(() => {
   }
 }
 
-@media screen and (min-width: 1440px) and (max-width: 2560px) {
-  .side-list-header {
-    height: unset !important;
-    margin: 0 !important;
-    padding: calc(0.714286vw + 5.71429px) 0 !important;
-
-    .info-author {
-      font-size: calc(0.625vw + 5px) !important;
-      .icon {
-        width: calc(0.625vw + 5px) !important;
-        height: calc(0.625vw + 5px) !important;
-      }
-    }
-    .info-number {
-      font-size: calc(0.357143vw + 6.85714px) !important;
-    }
-  }
-}
-@media screen and (min-width: 2560px) {
-  .side-list-header {
-    height: unset !important;
-    margin: 0 !important;
-    padding: 24px 0 !important;
-
-    .info-author {
-      font-size: 21px !important;
-      .icon {
-        width: 21px !important;
-        height: 21px !important;
-      }
-    }
-    .info-number {
-      font-size: 16px !important;
-    }
-  }
-}
 </style>
