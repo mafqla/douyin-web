@@ -5,6 +5,7 @@ export interface MenuMeta {
   icon: string // 图标背景位置
   group?: number // 分组，用于显示分隔线
   hidden?: boolean // 是否在菜单中隐藏
+  dot?: boolean // 是否显示小红点（如：小游戏）
 }
 
 export type MenuRoute = RouteRecordRaw & {
@@ -71,58 +72,65 @@ export const menuRoutes: MenuRoute[] = [
     meta: { title: '短剧', icon: '-960', group: 3 }
   },
   {
+    path: '/microgame',
+    name: 'microgame',
+    component: () => import('@/views/game.vue'),
+    meta: { title: '小游戏', icon: '-336', group: 3, dot: true }
+  },
+  // 以下频道入口已从抖音网页版侧边栏下线，保留路由但不在侧边栏显示
+  {
     path: '/hot',
     name: 'hot',
     component: () => import('@/views/hot.vue'),
-    meta: { title: '热点', icon: '-384', group: 4 }
+    meta: { title: '热点', icon: '-384', group: 4, hidden: true }
   },
   {
     path: '/channel/300201',
     name: 'entertainment',
     component: () => import('@/views/entertainment.vue'),
-    meta: { title: '娱乐', icon: '-432', group: 4 }
+    meta: { title: '娱乐', icon: '-432', group: 4, hidden: true }
   },
   {
     path: '/channel/300203',
     name: 'knowledge',
     component: () => import('@/views/knowledge.vue'),
-    meta: { title: '知识', icon: '-480', group: 4 }
+    meta: { title: '知识', icon: '-480', group: 4, hidden: true }
   },
   {
     path: '/channel/300206',
     name: 'anime',
     component: () => import('@/views/anime.vue'),
-    meta: { title: '二次元', icon: '-528', group: 4 }
+    meta: { title: '二次元', icon: '-528', group: 4, hidden: true }
   },
   {
     path: '/channel/300205',
     name: 'game',
     component: () => import('@/views/game.vue'),
-    meta: { title: '游戏', icon: '-576', group: 4 }
+    meta: { title: '游戏', icon: '-576', group: 4, hidden: true }
   },
   {
     path: '/channel/300204',
     name: 'food',
     component: () => import('@/views/food.vue'),
-    meta: { title: '美食', icon: '-624', group: 4 }
+    meta: { title: '美食', icon: '-624', group: 4, hidden: true }
   },
   {
     path: '/channel/300207',
     name: 'sports',
     component: () => import('@/views/sports.vue'),
-    meta: { title: '体育', icon: '-672', group: 4 }
+    meta: { title: '体育', icon: '-672', group: 4, hidden: true }
   },
   {
     path: '/channel/300208',
     name: 'fashion',
     component: () => import('@/views/fashion.vue'),
-    meta: { title: '时尚', icon: '-720', group: 4 }
+    meta: { title: '时尚', icon: '-720', group: 4, hidden: true }
   },
   {
     path: '/channel/300209',
     name: 'music',
     component: () => import('@/views/music.vue'),
-    meta: { title: '音乐', icon: '-768', group: 4 }
+    meta: { title: '音乐', icon: '-768', group: 4, hidden: true }
   }
 ]
 
