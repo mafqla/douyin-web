@@ -183,6 +183,8 @@ export default {
   notice_detail: '/aweme/v1/web/notice/detail/',
   // 点赞通知下的点赞用户列表（参数名是 notice_id）
   notice_digg_list: '/aweme/v1/web/notice/digg/list/',
+  // 作品通知（「赞了你的作品」）下的点赞用户列表
+  favorite_list: '/aweme/v1/web/favorite/list/',
   // 删除一条通知（写操作）
   notice_del: '/aweme/v1/web/notice/del/'
   // ----------------- 测试dy-url -----------------

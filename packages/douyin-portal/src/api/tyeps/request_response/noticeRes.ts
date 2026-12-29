@@ -1,9 +1,10 @@
 /**
  * 通知分组
- * 700 全部 / 401 新粉丝 / 601 @我的 / 2 评论 / 3 点赞 / 520 弹幕
+ * 960 全部 / 961 推荐 / 401 新粉丝 / 601 @我的 / 2 评论 / 3 点赞 / 520 弹幕
  */
 export type NoticeGroup =
   | 'all'
+  | 'recommend'
   | 'fans'
   | 'mentions'
   | 'comments'
@@ -16,7 +17,7 @@ export type NoticeGroup =
  * 获取通知列表参数
  */
 export interface INoticeListParams {
-  /** 通知分组，默认 700；支持 all/fans/mentions/comments/diggs/danmaku */
+  /** 通知分组，默认 960；支持 all/recommend/fans/mentions/comments/diggs/danmaku */
   notice_group?: NoticeGroup
   /** 每页数量，默认 10 */
   count?: number
@@ -98,7 +99,7 @@ export interface INoticeCountParams {
  * 单个分组的未读数
  */
 export interface INoticeCountItem {
-  /** 分组 ID：700 全部 / 401 粉丝 / 601 @我的 / 2 评论 / 3 点赞 / 960、961 弹幕等 */
+  /** 分组 ID：960 全部 / 961 推荐 / 401 粉丝 / 601 @我的 / 2 评论 / 3 点赞 / 520 弹幕等 */
   group: number
   /** 未读条数 */
   count: number
@@ -139,6 +140,18 @@ export interface INoticeCountRes {
 }
 
 /**
+ * 获取单条/批量通知详情参数
+ * 网页端新格式：id_list = [{ notice_id_str, type }]，也兼容旧参数 notice_id_str
+ */
+export interface INoticeDetailParams {
+  id_list?:
+    | Array<{ notice_id_str: string; type?: number }>
+    | Array<Record<string, any>>
+    | string
+  notice_id_str?: string
+}
+
+/**
  * 单条通知详情响应
  */
 export interface INoticeDetailRes {
@@ -168,6 +181,8 @@ export interface INoticeDiggListParams {
   is_new_notice?: number
   /** 是否标记为已读，默认 1 */
   is_mark_read?: number
+  /** 通知类型，默认 0 */
+  notice_type?: number
 }
 
 /**
@@ -190,5 +205,33 @@ export interface INoticeDiggListRes {
 export interface INoticeDelRes {
   status_code?: number
   status_msg?: string
+  [key: string]: unknown
+}
+
+/**
+ * 作品通知下的点赞用户列表参数（favorite/list）
+ */
+export interface IFavoriteListParams {
+  /** 作品 ID（取自通知列表的 aweme_id） */
+  item_id: string
+  /** 每页数量，默认 50 */
+  count?: number
+  /** 翻页游标，首次传 0 */
+  min_cursor?: number
+  /** 翻页游标，首次传 0 */
+  max_cursor?: number
+}
+
+/**
+ * 作品通知下的点赞用户列表响应（favorite/list）
+ */
+export interface IFavoriteListRes {
+  status_code?: number
+  status_msg?: string
+  user_list?: Record<string, any>[]
+  has_more?: number | boolean
+  min_cursor?: number
+  max_cursor?: number
+  favorite_list_text?: string
   [key: string]: unknown
 }

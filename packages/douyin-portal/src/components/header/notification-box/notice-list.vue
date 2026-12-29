@@ -19,7 +19,8 @@ const emit = defineEmits<{
 }>()
 
 const options: NoticeGroupOption[] = [
-  { label: '全部消息', value: 700 },
+  { label: '全部消息', value: 960 },
+  { label: '推荐', value: 961 },
   { label: '粉丝', value: 401 },
   { label: '@我的', value: 601 },
   { label: '评论', value: 2 },
@@ -29,7 +30,7 @@ const options: NoticeGroupOption[] = [
 
 const isDropdownOpen = ref(false)
 
-const currentValue = computed(() => Number(props.modelValue ?? 700))
+const currentValue = computed(() => Number(props.modelValue ?? 960))
 const selectedOption = computed(
   () => options.find((item) => item.value === currentValue.value)?.label ?? '全部消息'
 )

@@ -21,8 +21,8 @@ const emit = defineEmits<{
 const router = useRouter()
 const store = noticeStore()
 
-/** 当前分组：700 全部消息 / 401 粉丝 / 601 @我的 / 2 评论 / 3 赞 / 520 弹幕 */
-const currentGroup = ref(700)
+/** 当前分组：960 全部消息 / 961 推荐 / 401 粉丝 / 601 @我的 / 2 评论 / 3 赞 / 520 弹幕 */
+const currentGroup = ref(960)
 const list = ref<NoticeView[]>([])
 const loading = ref(false)
 const loadingMore = ref(false)

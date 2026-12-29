@@ -31,7 +31,10 @@ export const noticeStore = defineStore('notice', {
       if (this.loading) return
       this.loading = true
       try {
-        const res = await apis.getNoticeCount()
+        const res = await apis.getNoticeCount({
+          is_new_notice: 1,
+          need_social_count: 1
+        })
         if (res?.status_code === 0 && Array.isArray(res.notice_count)) {
           const counts: Record<number, number> = {}
           const dotCounts: Record<number, number> = {}

@@ -77,9 +77,12 @@ import type {
   INoticeListRes,
   INoticeCountParams,
   INoticeCountRes,
+  INoticeDetailParams,
   INoticeDetailRes,
   INoticeDiggListParams,
   INoticeDiggListRes,
+  IFavoriteListParams,
+  IFavoriteListRes,
   INoticeDelRes
 } from './tyeps/request_response/noticeRes'
 import type {
@@ -884,13 +887,24 @@ export default {
   },
 
   /**
-   * @description 获取单条通知详情
-   * @param {string} notice_id_str 通知 ID（取自通知列表的 nid_str）
+   * @description 获取单条/批量通知详情
+   * @param params 通知 ID 字符串，或新格式 { id_list: [{ notice_id_str, type }] }
    * @return {Promise<INoticeDetailRes>} 通知详情
    */
-  getNoticeDetail: (notice_id_str: string): Promise<INoticeDetailRes> => {
+  getNoticeDetail: (
+    params: string | INoticeDetailParams
+  ): Promise<INoticeDetailRes> => {
+    let query: Record<string, any>
+    if (typeof params === 'string') {
+      query = { notice_id_str: params }
+    } else {
+      query = { ...params }
+      if (query.id_list && typeof query.id_list !== 'string') {
+        query.id_list = JSON.stringify(query.id_list)
+      }
+    }
     return request.get(urls.notice_detail, {
-      params: { notice_id_str }
+      params: query
     })
   },
 
@@ -903,6 +917,19 @@ export default {
     params: INoticeDiggListParams
   ): Promise<INoticeDiggListRes> => {
     return request.get(urls.notice_digg_list, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取作品通知（「赞了你的作品」）下的点赞用户列表
+   * @param {IFavoriteListParams} params item_id 取自通知列表的 aweme_id
+   * @return {Promise<IFavoriteListRes>} 点赞用户列表
+   */
+  getFavoriteList: (
+    params: IFavoriteListParams
+  ): Promise<IFavoriteListRes> => {
+    return request.get(urls.favorite_list, {
       params
     })
   },
@@ -1090,11 +1117,15 @@ export default {
 
   /**
    * @description 获取用户社交关系计数（关注 / 粉丝等）
-   * @param {string} sec_user_id 用户加密 ID（可选）
+   * @param params.sec_user_id 用户加密 ID（可选）
+   * @param params.source 来源；侧边栏状态传 6，可返回分组 38/40/41/53
    */
-  getSocialCount: (sec_user_id?: string): Promise<ICommonRes> => {
+  getSocialCount: (params?: {
+    sec_user_id?: string
+    source?: number | string
+  }): Promise<ICommonRes> => {
     return request.get(urls.social_count, {
-      params: sec_user_id ? { sec_user_id } : undefined
+      params
     })
   },
 
