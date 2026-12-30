@@ -348,6 +348,7 @@ provide('imagePreview', { openPreview })
 <style lang="scss" scoped>
 .video-comment {
   height: 100%;
+  min-height: 0;
   user-select: text;
   display: flex;
   flex-direction: column;
@@ -428,6 +429,7 @@ provide('imagePreview', { openPreview })
   }
 
   .video-comment-list {
+    min-height: 0;
     overflow-y: scroll;
     scrollbar-width: none;
     flex-direction: column;

@@ -326,12 +326,14 @@ watch(
 
 .note-sidebar {
   padding-right: 8px;
+  min-height: 0;
   // overflow: scroll;
 }
 
 .user-info {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   padding: 16px;
   border-bottom: 1px solid var(--color-line-l3);
 
@@ -415,6 +417,7 @@ watch(
 }
 
 .note-desc {
+  flex-shrink: 0;
   color: var(--color-text-t1);
 
   .desc-text {
@@ -450,7 +453,9 @@ watch(
 
 .note-sidebar-content {
   margin-top: 16px;
-  height: calc(-226px + 100vh);
+  flex: 1;
+  min-height: 0;
+  height: auto;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -523,9 +528,17 @@ watch(
   }
 
   .sidebar-tabs-content {
-    height: calc(100% - 46px);
-    scrollbar-width: none;
     flex: 1;
+    min-height: 0;
+    height: auto;
+    display: flex;
+    flex-direction: column;
+    scrollbar-width: none;
+
+    > * {
+      flex: 1;
+      min-height: 0;
+    }
 
     .sidebar-related-video {
       height: 100%;
@@ -534,6 +547,58 @@ watch(
       overflow-x: hidden;
       overflow-y: scroll;
       outline: none;
+    }
+  }
+}
+
+// note 右侧栏固定 320px，不跟随视口宽度放大评论字号（弹框侧栏才需要 1440–2560 的缩放）
+.note-sidebar-content {
+  :deep(.video-comment-header .comment-header-with-search),
+  :deep(.video-comment-header .comment-header-with-search *),
+  :deep(.video-comment-header .video-comment-header-title span) {
+    font-size: 12px !important;
+  }
+
+  :deep(.comment-item) {
+    .header-name-text {
+      font-size: 12px !important;
+      line-height: 20px !important;
+    }
+
+    .comment-item-content-text-text {
+      font-size: 14px !important;
+      line-height: 22px !important;
+    }
+
+    .comment-item-content-time {
+      padding-top: 0 !important;
+      font-size: 12px !important;
+      line-height: 20px !important;
+    }
+
+    .comment-footer-content {
+      span {
+        font-size: 12px !important;
+      }
+
+      .icon {
+        width: 20px !important;
+        height: 20px !important;
+      }
+    }
+
+    .comment-expand {
+      .comment-expand-btn,
+      .comment-content-collapse,
+      .comment-content-collapse * {
+        font-size: 12px !important;
+      }
+
+      .comment-expand-btn .icon,
+      .comment-content-collapse .icon {
+        width: 13px !important;
+        height: 13px !important;
+      }
     }
   }
 }
@@ -557,6 +622,8 @@ watch(
 @media (min-width: 440px) {
   .note-page {
     max-width: calc(175.2vh + 57.816px);
+    margin-left: auto;
+    margin-right: auto;
     display: flex;
   }
   .note-player-wrapper {
@@ -567,7 +634,8 @@ watch(
 
   .note-sidebar {
     width: 320px;
-    display: block;
+    display: flex;
+    flex-direction: column;
   }
 }
 @media (min-width: 1240px) {
