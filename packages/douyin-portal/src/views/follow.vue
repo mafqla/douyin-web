@@ -14,6 +14,7 @@ import type { IFollowingUser } from '@/api/tyeps/request_response/followingListR
 import type { IFollowLiveItem } from '@/api/tyeps/request_response/followLiveFeedRes'
 
 const loading = ref(true)
+const emptyTip = ref('')
 const list = ref<IAwemeInfo[]>([])
 const control = videosCtrolStore()
 const sidebarStore = useSidebarStore()
@@ -170,15 +171,32 @@ const getData = async (count: number) => {
       aweme_ids: '',
       room_ids: ''
     })
-    loading.value = false
-    // 更新游标
-    cursor.value = res.cursor
-    // 从 data 数组中提取 aweme 信息
-    const awemeList =
-      res.data?.map((item) => item.aweme as unknown as IAwemeInfo) || []
-    list.value.push(...awemeList)
+    // 后端在上游空响应时可能只返回 {}，此时不能把 cursor 覆盖成 undefined
+    if (!res || typeof res !== 'object') return
+    if (typeof res.cursor === 'number' && res.cursor > 0) {
+      cursor.value = res.cursor
+    }
+    const awemeList = Array.isArray(res.data)
+      ? (res.data
+          .map((item) => item?.aweme)
+          .filter(Boolean) as unknown as IAwemeInfo[])
+      : []
+    // 翻页/刷新可能拿到重复视频，按 aweme_id 去重，避免 swiper 列表出现重复项
+    const existedIds = new Set(list.value.map((item) => item.aweme_id))
+    const newList = awemeList.filter(
+      (item) => item?.aweme_id && !existedIds.has(item.aweme_id)
+    )
+    if (newList.length > 0) {
+      list.value.push(...newList)
+    }
     control.videosNum = list.value.length
+    // status_code 非 0 说明上游异常（如登录态失效），列表为空时给出提示
+    if (typeof res.status_code === 'number') {
+      emptyTip.value = res.status_code === -1 ? '登录态失效' : ''
+    }
   } catch (err) {
+    console.error('获取关注视频流失败:', err)
+  } finally {
     loading.value = false
   }
 }
@@ -186,6 +204,7 @@ const getData = async (count: number) => {
 // 刷新数据
 const refreshData = async () => {
   list.value = []
+  emptyTip.value = ''
   loading.value = true
   cursor.value = 0
   control.reset()
@@ -654,6 +673,15 @@ onBeforeUnmount(() => {
           <swiper-video :videoList="list" />
         </div>
       </Loading>
+      <!-- 关注流为空 / 上游异常时的兜底提示 -->
+      <div v-if="!loading && list.length === 0" class="follow-empty">
+        <span class="follow-empty-title">
+          {{ emptyTip ? `暂时无法获取关注的视频（${emptyTip}）` : '暂无关注的视频' }}
+        </span>
+        <span v-if="emptyTip" class="follow-empty-tip">
+          请更新后端登录 Cookie 后重试
+        </span>
+      </div>
     </div>
   </div>
 </template>
@@ -1007,6 +1035,27 @@ onBeforeUnmount(() => {
     height: 100%;
     overflow: hidden;
     position: relative;
+  }
+
+  .follow-empty {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--color-text-t2);
+    font-size: 14px;
+    pointer-events: none;
+
+    .follow-empty-tip {
+      font-size: 12px;
+      color: var(--color-text-t3);
+    }
   }
 }
 
