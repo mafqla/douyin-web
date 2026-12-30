@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive, watch, computed } from 'vue'
+import { useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../../user-error/index.vue'
 import type { ICollectsItem } from '@/api/tyeps/request_response/userCollectsListRes'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
@@ -198,8 +199,7 @@ onMounted(() => {
   getCollectionFolderList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value && hasMore.value) {
       getCollectionFolderList()

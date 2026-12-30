@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { useInfiniteScroll } from '@vueuse/core'
+import { useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../user-error/index.vue'
 import type { ISeriesInfo } from '@/api/tyeps/request_response/seriesListRes'
 import apis from '@/api/apis'
@@ -57,8 +57,7 @@ onMounted(() => {
   getSeriesList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!loadingMore.value && hasMore.value && !loading.value) {
       getSeriesList()

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {} from 'vue'
+import { useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../../user-error/index.vue'
 import apis from '@/api/apis'
 import type { ILiveRecordItem } from '@/api/tyeps/request_response/liveRecordRes'
@@ -36,8 +37,7 @@ const getUserRecordLiveList = async () => {
 onMounted(() => {
   getUserRecordLiveList()
 })
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value) {
       getUserRecordLiveList()

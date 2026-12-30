@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick } from 'vue'
-import { useInfiniteScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { useGridScrollToItem } from '@/hooks'
+import { useGridScrollToItem, useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../../user-error/index.vue'
 import VideoItem from '@/components/video-components/video-list/video-item.vue'
 import ModalPlayer from '@/views/modal-player.vue'
@@ -64,8 +63,7 @@ onMounted(() => {
   getUserCollectVideoList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value) {
       getUserCollectVideoList()

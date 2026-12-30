@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
-import { useInfiniteScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { useGridScrollToItem } from '@/hooks'
+import { useGridScrollToItem, useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../user-error/index.vue'
 import BatchActionBar from '../batch-action-bar/index.vue'
 import UserConfirmDialog from '../user-confirm-dialog/index.vue'
@@ -76,8 +75,7 @@ onMounted(() => {
   getWatchLaterList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value) {
       getWatchLaterList()

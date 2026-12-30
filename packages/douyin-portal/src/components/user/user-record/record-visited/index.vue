@@ -7,7 +7,7 @@ import {
   onBeforeUnmount,
   watch
 } from 'vue'
-import { useInfiniteScroll, useScroll } from '@vueuse/core'
+import { useScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import type { IVisitedUser } from '@/api/tyeps/request_response/userVisitedListRes'
@@ -17,6 +17,7 @@ import UserError from '../../user-error/index.vue'
 import SidebarModalPlayer from '@/views/sidebar-modal-player.vue'
 import { useSidebarStore } from '@/stores/sidebar'
 import { videosCtrolStore } from '@/stores/videos-control'
+import { useWindowInfiniteScroll } from '@/hooks'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,8 +68,7 @@ onMounted(() => {
   getUserVisitedList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value && hasMore.value) {
       getUserVisitedList()

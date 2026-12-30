@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {} from 'vue'
+import { useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../../user-error/index.vue'
 import apis from '@/api/apis'
 import type { ILVideoHistoryItem } from '@/api/tyeps/request_response/vsRecord'
@@ -38,8 +39,7 @@ const getUserRecordVsList = async () => {
 onMounted(() => {
   getUserRecordVsList()
 })
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value) {
       getUserRecordVsList()

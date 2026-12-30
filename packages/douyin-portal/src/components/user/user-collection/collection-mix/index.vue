@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef, onMounted, onBeforeUnmount, computed } from 'vue'
+import { useWindowInfiniteScroll } from '@/hooks'
 import { useRoute, useRouter } from 'vue-router'
 import UserError from '../../user-error/index.vue'
 import UserConfirmDialog from '../../user-confirm-dialog/index.vue'
@@ -222,8 +223,7 @@ onBeforeUnmount(() => {
 })
 
 // 无限滚动加载
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value && hasMore.value && !loading.value) {
       getMixList()

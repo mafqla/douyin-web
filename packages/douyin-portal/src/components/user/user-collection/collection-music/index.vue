@@ -3,7 +3,7 @@ import { ref, onMounted, provide } from 'vue'
 import UserError from '../../user-error/index.vue'
 import MusicItem from './music-item.vue'
 import apis from '@/api/apis'
-import { useGridScrollToItem } from '@/hooks'
+import { useGridScrollToItem, useWindowInfiniteScroll } from '@/hooks'
 import type { ICollectMusicItem } from '@/api/tyeps/request_response/userCollectMusicRes'
 
 // 播放模式类型
@@ -139,8 +139,7 @@ onMounted(() => {
 })
 
 // 无限滚动加载
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value && hasMore.value && !loading.value) {
       getMusicList()

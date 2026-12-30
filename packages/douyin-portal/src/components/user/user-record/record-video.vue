@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
-import { useInfiniteScroll, useScroll } from '@vueuse/core'
+import { useScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { useGridScrollToItem } from '@/hooks'
+import { useGridScrollToItem, useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../user-error/index.vue'
 import DyButton from '@/components/ui/button/button.vue'
 import VideoItem from '@/components/video-components/video-list/video-item.vue'
@@ -197,8 +197,7 @@ onMounted(() => {
   getRecordVideoList()
 })
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (props.isSearching) {
       if (!props.searchLoading) {

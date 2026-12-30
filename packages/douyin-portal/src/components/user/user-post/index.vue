@@ -7,9 +7,8 @@ import {
   onBeforeUnmount,
   nextTick
 } from 'vue'
-import { useInfiniteScroll } from '@vueuse/core'
 import { useRoute, useRouter } from 'vue-router'
-import { useGridScrollToItem } from '@/hooks'
+import { useGridScrollToItem, useWindowInfiniteScroll } from '@/hooks'
 import UserTabbar2 from '../user-tabbar-2/index.vue'
 import UserError from '../user-error/index.vue'
 import UserSearchBar from '../user-search-bar/index.vue'
@@ -280,7 +279,7 @@ const loadDateFilterData = async (date: string) => {
   // monthNum 作为下个月，日期 0 表示上个月最后一天
   const lastDay = new Date(yearNum, monthNum, 0, 23, 59, 58, 0)
 
-  // 标记为日期筛选模式，阻止 useInfiniteScroll 触发
+  // 标记为日期筛选模式，阻止滚动到底部加载更多触发
   isDateFiltering.value = true
   loading.value = true
 
@@ -534,8 +533,7 @@ const getSubTabTitle = (tab: string) => {
   return titles[tab]
 }
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     // 加载中时不触发
     if (loading.value) return

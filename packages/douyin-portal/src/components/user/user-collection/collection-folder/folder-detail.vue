@@ -14,6 +14,7 @@ import type { ICollectsItem } from '@/api/tyeps/request_response/userCollectsLis
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import apis from '@/api/apis'
 import { useSidebarStore } from '@/stores/sidebar'
+import { useWindowInfiniteScroll } from '@/hooks'
 
 const route = useRoute()
 const router = useRouter()
@@ -102,8 +103,7 @@ watch(
   { immediate: true }
 )
 
-useInfiniteScroll(
-  window,
+useWindowInfiniteScroll(
   () => {
     if (!isLoadingMore.value) {
       getFolderVideoList()
