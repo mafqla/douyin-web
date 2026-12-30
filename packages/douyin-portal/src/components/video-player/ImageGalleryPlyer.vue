@@ -108,7 +108,7 @@ function calculateProgressFragments(images: IAwemeImage[]) {
 </template>
 
 <style lang="scss">
-.image-gallery-player {
+.base-player.image-gallery-player {
   .xgplayer-time {
     display: none !important;
   }
@@ -127,29 +127,34 @@ function calculateProgressFragments(images: IAwemeImage[]) {
 
   .xgplayer-progress.active {
     .xgplayer-progress-outer {
-      height: 6px !important;
-      margin: unset !important;
-      .xgplayer-progress-inner {
-        &:hover {
-          background: #fff !important;
-        }
-      }
+      height: 2px !important;
+      margin: 0 !important;
     }
   }
   .xgplayer-progress {
     height: 12px;
     .xgplayer-progress-outer {
-      height: 2px;
+      height: 2px !important;
+      margin: 0 !important;
     }
-    .xgplayer-progress-inner {
+    // 图片较多时每张图对应一段细进度条：覆盖通用播放器的 0.2 底色和渐变，
+    // 对齐抖音推荐弹框（未播 rgba(255,255,255,.4)、已播 #fff、圆角 4、间距 6）
+    .xgplayer-progress-inner,
+    &.active .xgplayer-progress-inner {
       pointer-events: auto;
-      background: rgba(255, 255, 255, 0.4);
-      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.4) !important;
+      border-radius: 4px !important;
       margin-right: 6px;
       transition: none;
+      .xgplayer-progress-cache {
+        background: transparent !important;
+      }
+      .xgplayer-progress-played {
+        background: #fff !important;
+      }
       &:hover {
         height: 6px !important;
-        background: #fff !important;
+        background: rgba(255, 255, 255, 0.8) !important;
       }
     }
   }
