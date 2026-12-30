@@ -789,13 +789,16 @@ export default {
   /**
    * @description 获取抖音网页登录二维码（扫码登录第一步）
    * @param {string} next 登录成功后跳转地址，默认 https://www.douyin.com/
+   * @param {{ timeout?: number }} config 可选请求配置（例如单独设置超时）
    * @return {Promise<IPassportQrcodeRes>} data.qrcode 为二维码 PNG 的 base64，data.token 用于轮询扫码状态
    */
   getPassportQrcode: (
-    next: string = 'https://www.douyin.com/'
+    next: string = 'https://www.douyin.com/',
+    config: { timeout?: number } = {}
   ): Promise<IPassportQrcodeRes> => {
     return request.get(urls.passport_qrcode, {
-      params: { next }
+      params: { next },
+      ...config
     })
   },
 
@@ -803,14 +806,17 @@ export default {
    * @description 轮询扫码登录状态（扫码登录第二步）
    * @param {string} token 二维码 token（来自 getPassportQrcode）
    * @param {string} next 登录成功后跳转地址
+   * @param {{ timeout?: number }} config 可选请求配置（轮询必须设超时，避免请求挂住后轮询失效）
    * @return {Promise<IPassportCheckQrconnectRes>} 扫码状态
    */
   checkPassportQrconnect: (
     token: string,
-    next: string = 'https://www.douyin.com/'
+    next: string = 'https://www.douyin.com/',
+    config: { timeout?: number } = {}
   ): Promise<IPassportCheckQrconnectRes> => {
     return request.get(urls.passport_check_qrconnect, {
-      params: { token, next }
+      params: { token, next },
+      ...config
     })
   },
 

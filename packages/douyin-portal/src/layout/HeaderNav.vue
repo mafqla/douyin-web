@@ -16,7 +16,6 @@ import { pushStore } from '@/stores/push'
 //是否登录
 const isLogin: any = ref(false)
 
-const dialogTableVisible: any = ref(false)
 const store = userStore()
 const notice = noticeStore()
 const push = pushStore()
@@ -58,7 +57,7 @@ onBeforeUnmount(() => {
 
 const handleMessageLogin = () => {
   messageVisible.value = false
-  dialogTableVisible.value = true
+  store.openLoginDialog()
 }
 
 const handleNoticeShow = () => {
@@ -73,7 +72,7 @@ watch(
     isLogin.value = login
     //关闭登录弹窗
     if (login) {
-      dialogTableVisible.value = false
+      store.closeLoginDialog()
       notice.refreshCount()
       push.connect()
     } else {
@@ -231,9 +230,9 @@ const handlePost = () => {
             <header-avatar />
           </template>
           <template v-else>
-            <login-button @login="dialogTableVisible = true" />
+            <login-button @login="store.openLoginDialog()" />
             <el-dialog
-              v-model="dialogTableVisible"
+              v-model="store.loginDialogVisible"
               align-center
               :show-close="false"
               :append-to-body="true"
@@ -241,8 +240,8 @@ const handlePost = () => {
               class="login-pannel"
             >
               <login
-                @close="dialogTableVisible = false"
-                @success="dialogTableVisible = false"
+                @close="store.closeLoginDialog()"
+                @success="store.closeLoginDialog()"
               />
             </el-dialog>
           </template>

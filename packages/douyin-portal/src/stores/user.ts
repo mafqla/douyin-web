@@ -9,10 +9,19 @@ export const userStore = defineStore('user', {
     routerKey: 'updated',
     userInfo: {} as IUserDetailRes,
     isLogin: false,
-    isLoading: true
+    isLoading: true,
+    loginDialogVisible: false
   }),
 
   actions: {
+    openLoginDialog() {
+      this.loginDialogVisible = true
+    },
+
+    closeLoginDialog() {
+      this.loginDialogVisible = false
+    },
+
     // 获取用户信息
     async getUserInfo() {
       const user_info = await apis.getUserInfo()

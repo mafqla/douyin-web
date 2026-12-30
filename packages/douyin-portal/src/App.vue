@@ -11,7 +11,10 @@ useTheme()
 const user = userStore()
 // 获取用户信息 / 登录态
 const get_user_info = async () => {
-  await user.refreshLoginState()
+  const loggedIn = await user.refreshLoginState()
+  if (!loggedIn) {
+    user.openLoginDialog()
+  }
 }
 onMounted(() => {
   get_user_info()

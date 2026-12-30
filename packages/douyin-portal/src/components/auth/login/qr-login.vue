@@ -6,6 +6,22 @@ import { Toast } from '@/components/ui'
 
 type QrStatus = 'loading' | 'ready' | 'scaned' | 'confirmed' | 'expired' | 'error'
 
+/** 取二维码的超时：后端要现取上游二维码，给足 10s */
+const QR_REQUEST_TIMEOUT = 10000
+/** 轮询间隔 */
+const POLL_INTERVAL = 2000
+/** 单次状态查询超时：请求挂住必须能超时返回，否则轮询会永久卡死 */
+const POLL_TIMEOUT = 8000
+/** 连续失败时的退避上限 */
+const POLL_BACKOFF_MAX = 8000
+/** 连续失败达到该次数才判定不可用；在此之前保留二维码继续重试 */
+const POLL_MAX_FAILURES = 30
+/** 确认登录后等后端写入 Cookie，再拉登录态的重试次数 */
+const CONFIRM_RETRIES = 5
+/** 登录态重试间隔 */
+const CONFIRM_RETRY_DELAY = 700
+const DEFAULT_NEXT = 'https://www.douyin.com/'
+
 const emit = defineEmits<{
   (e: 'success'): void
 }>()
@@ -18,16 +34,19 @@ const errorMessage = ref('')
 const helpVisible = ref(false)
 
 let token = ''
-let pollTimer: ReturnType<typeof setInterval> | null = null
+let pollTimer: ReturnType<typeof setTimeout> | null = null
 let expireTimer: ReturnType<typeof setTimeout> | null = null
-let polling = false
 let disposed = false
+/** 每次重新取码自增，用来丢弃上一轮残留的轮询响应 */
+let pollSeq = 0
+/** 连续失败次数 */
+let failures = 0
 
-const POLL_INTERVAL = 2000
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 const stopPolling = () => {
   if (pollTimer) {
-    clearInterval(pollTimer)
+    clearTimeout(pollTimer)
     pollTimer = null
   }
 }
@@ -39,24 +58,32 @@ const stopExpireTimer = () => {
   }
 }
 
+/** 兼容秒级时间戳 / 毫秒时间戳 / 剩余秒数三种写法 */
+const parseExpireAt = (raw: unknown): number => {
+  const value = Number(raw ?? 0)
+  if (!Number.isFinite(value) || value <= 0) return 0
+  if (value > 1e12) return value
+  if (value > 1e9) return value * 1000
+  return Date.now() + value * 1000
+}
+
 /**
- * 根据接口返回的 expire_time（秒级时间戳）在本地兜底过期：
+ * 根据接口返回的 expire_time 在本地兜底过期：
  * 即使轮询没及时拿到 expired 状态，也会在二维码失效时切换到「二维码失效」遮罩
  */
-const scheduleExpire = (expireTimeRaw: unknown) => {
+const scheduleExpire = (raw: unknown) => {
   stopExpireTimer()
-  const expireTime = Number(expireTimeRaw || 0)
-  if (!expireTime) return
-  const delay = expireTime * 1000 - Date.now()
+  const expireAt = parseExpireAt(raw)
+  if (!expireAt) return
+  const delay = expireAt - Date.now()
   if (delay <= 0) {
-    // 仅当时间戳看起来是当前时间附近时才直接判定失效，避免服务端/本地时钟偏差误伤
+    // 时钟偏差保护：只有确实已经过期才直接切到失效态
     if (delay > -24 * 60 * 60 * 1000) {
       stopPolling()
       status.value = 'expired'
     }
     return
   }
-  if (delay > 15 * 60 * 1000) return
   expireTimer = setTimeout(() => {
     if (disposed) return
     if (status.value === 'ready' || status.value === 'scaned') {
@@ -66,40 +93,157 @@ const scheduleExpire = (expireTimeRaw: unknown) => {
   }, delay + 500)
 }
 
-const startPolling = () => {
+/** 自调度轮询：上一次请求真正结束后才排下一次，单个请求挂住也不会让轮询停摆 */
+const schedulePoll = (delay: number) => {
   stopPolling()
-  pollTimer = setInterval(checkStatus, POLL_INTERVAL)
+  if (disposed || !token) return
+  pollTimer = setTimeout(() => {
+    void pollOnce()
+  }, Math.max(0, Math.min(delay, POLL_BACKOFF_MAX)))
+}
+
+/** 兼容上游把业务字段包在 data.data 里的情况 */
+const pickPayload = (res: unknown): Record<string, unknown> => {
+  const body = (res ?? {}) as Record<string, unknown>
+  const data = body.data
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const inner = (data as Record<string, unknown>).data
+    if (inner && typeof inner === 'object' && !Array.isArray(inner)) {
+      return inner as Record<string, unknown>
+    }
+    return data as Record<string, unknown>
+  }
+  return body
+}
+
+/** 扫码状态归一：同时兼容字符串与数字两种取值 */
+const normalizeStatus = (raw: unknown): QrStatus | '' => {
+  const value = String(raw ?? '')
+    .trim()
+    .toLowerCase()
+  if (!value) return ''
+  if (['confirmed', 'confirm', 'success', '3'].includes(value)) return 'confirmed'
+  if (['scaned', 'scanned', '2'].includes(value)) return 'scaned'
+  if (['expired', 'expire', 'timeout', 'canceled', 'refused', '4'].includes(value)) {
+    return 'expired'
+  }
+  if (['new', '1'].includes(value)) return 'ready'
+  return ''
+}
+
+/** 扫码确认后拉一次登录态；后端落 Cookie 有延迟，允许小幅重试 */
+const confirmLogin = async () => {
+  status.value = 'confirmed'
+  for (let i = 0; i <= CONFIRM_RETRIES; i += 1) {
+    const ok = await store.refreshLoginState()
+    if (disposed) return
+    if (ok) {
+      Toast.success('登录成功')
+      emit('success')
+      return
+    }
+    if (i < CONFIRM_RETRIES) await wait(CONFIRM_RETRY_DELAY)
+  }
+  status.value = 'error'
+  errorMessage.value = '登录未生效，请点击重试'
+}
+
+/**
+ * 轮询失败处理：先退避重试（网络抖动/风控拦截过后能自愈），
+ * 连续失败达到阈值才切到错误态，避免一次异常就让轮询彻底失效
+ */
+const handlePollFailure = (errorCode: number, description: string) => {
+  failures += 1
+  if (failures >= POLL_MAX_FAILURES) {
+    stopPolling()
+    stopExpireTimer()
+    status.value = 'error'
+    errorMessage.value =
+      errorCode === 4031
+        ? '当前环境触发抖音安全校验，请点击重试或使用验证码登录'
+        : description || `扫码状态查询失败（${errorCode || '网络异常'}）`
+    return
+  }
+  schedulePoll(POLL_INTERVAL * failures)
+}
+
+const pollOnce = async () => {
+  pollTimer = null
+  if (disposed || !token) return
+  const seq = pollSeq
+  const currentToken = token
+  try {
+    const res = await apis.checkPassportQrconnect(currentToken, DEFAULT_NEXT, {
+      timeout: POLL_TIMEOUT
+    })
+    // 重新取过码就不再处理上一轮的响应
+    if (disposed || seq !== pollSeq) return
+    const data = pickPayload(res)
+    const errorCode = Number(data.error_code ?? 0)
+    const description = String(data.description ?? '')
+    if (errorCode !== 0) {
+      handlePollFailure(errorCode, description)
+      return
+    }
+    failures = 0
+    const nextStatus = normalizeStatus(data.status)
+    if (nextStatus === 'confirmed') {
+      stopPolling()
+      stopExpireTimer()
+      await confirmLogin()
+      return
+    }
+    if (nextStatus === 'expired') {
+      stopPolling()
+      stopExpireTimer()
+      status.value = 'expired'
+      return
+    }
+    if (nextStatus === 'scaned') {
+      if (status.value !== 'scaned') status.value = 'scaned'
+    } else if (status.value === 'scaned') {
+      // 手机上取消确认后会回到未扫码状态
+      status.value = 'ready'
+    }
+    schedulePoll(POLL_INTERVAL)
+  } catch (error) {
+    if (disposed || seq !== pollSeq) return
+    console.error('轮询扫码状态失败:', error)
+    handlePollFailure(0, '')
+  }
 }
 
 const fetchQrcode = async () => {
   stopPolling()
   stopExpireTimer()
+  pollSeq += 1
+  failures = 0
   status.value = 'loading'
   errorMessage.value = ''
   qrDataUrl.value = ''
   token = ''
   try {
-    const res = await apis.getPassportQrcode()
+    const res = await apis.getPassportQrcode(DEFAULT_NEXT, {
+      timeout: QR_REQUEST_TIMEOUT
+    })
     if (disposed) return
-    const data = res?.data
-    const errorCode = Number(data?.error_code ?? 0)
-    if (!data?.qrcode || !data?.token) {
-      throw new Error(res?.error || data?.description || '获取二维码失败')
+    const data = pickPayload(res)
+    const errorCode = Number(data.error_code ?? 0)
+    if (!data.qrcode || !data.token) {
+      throw new Error(
+        String((res as { error?: string })?.error ?? data.description ?? '获取二维码失败')
+      )
     }
     if (errorCode !== 0) {
-      throw new Error(data?.description || `获取二维码失败（${errorCode}）`)
+      throw new Error(String(data.description ?? `获取二维码失败（${errorCode}）`))
     }
-    // 后端已使用匿名会话获取二维码；若仍返回 is_frontier=true，说明上游下发的是安全校验二维码
-    if (data?.is_frontier) {
-      throw new Error('当前环境触发抖音安全校验，请点击重试或使用验证码登录')
-    }
-    qrDataUrl.value = data.qrcode.startsWith('data:')
-      ? data.qrcode
-      : `data:image/png;base64,${data.qrcode}`
-    token = data.token
+    // 抖音网页版当前登录二维码本身就会返回 is_frontier=true（身份验证流程），属于正常登录码，不能拦截
+    const qrcode = String(data.qrcode)
+    qrDataUrl.value = qrcode.startsWith('data:') ? qrcode : `data:image/png;base64,${qrcode}`
+    token = String(data.token)
     status.value = 'ready'
-    startPolling()
     scheduleExpire(data.expire_time)
+    schedulePoll(0)
   } catch (error) {
     if (disposed) return
     console.error('获取登录二维码失败:', error)
@@ -111,74 +255,25 @@ const fetchQrcode = async () => {
   }
 }
 
-const checkStatus = async () => {
-  if (!token || polling || disposed) return
-  polling = true
-  try {
-    const res = await apis.checkPassportQrconnect(token)
-    if (disposed) return
-    const data = res?.data ?? {}
-    const errorCode = Number(data.error_code ?? 0)
-    const description = String(data.description ?? '')
-    if (errorCode !== 0) {
-      stopPolling()
-      stopExpireTimer()
-      // 部分上游响应用错误码或描述表示二维码过期
-      if (errorCode === 2 || /过期|失效/.test(description)) {
-        status.value = 'expired'
-        return
-      }
-      status.value = 'error'
-      // 4031 为抖音上游风控拦截，无法继续轮询
-      errorMessage.value =
-        errorCode === 4031
-          ? '当前环境触发抖音安全校验，请点击重试或使用验证码登录'
-          : description || `扫码状态查询失败（${errorCode}）`
-      return
-    }
-    const qrStatus = String(data.status ?? '').toLowerCase()
-    if (qrStatus === 'confirmed') {
-      stopPolling()
-      stopExpireTimer()
-      status.value = 'confirmed'
-      const ok = await store.refreshLoginState()
-      if (disposed) return
-      if (ok) {
-        Toast.success('登录成功')
-        emit('success')
-      } else {
-        status.value = 'error'
-        errorMessage.value = '登录未生效，请点击重试'
-      }
-    } else if (qrStatus === 'scaned' || qrStatus === 'scanned') {
-      if (status.value === 'ready') status.value = 'scaned'
-    } else if (
-      qrStatus === 'expired' ||
-      qrStatus === 'expire' ||
-      qrStatus === 'timeout' ||
-      qrStatus === 'canceled' ||
-      qrStatus === 'refused'
-    ) {
-      stopPolling()
-      stopExpireTimer()
-      status.value = 'expired'
-    }
-  } catch (error) {
-    // 网络波动时继续轮询，不打断登录流程
-    console.error('轮询扫码状态失败:', error)
-  } finally {
-    polling = false
+/** 页面切到后台时继续保留轮询（浏览器最多节流定时器），回到前台立即补一次，
+ *  避免切到手机或其他窗口确认登录时轮询被停掉。 */
+const onVisibilityChange = () => {
+  if (disposed) return
+  if (!document.hidden && token && (status.value === 'ready' || status.value === 'scaned')) {
+    schedulePoll(0)
   }
 }
 
 onMounted(() => {
-  fetchQrcode()
+  document.addEventListener('visibilitychange', onVisibilityChange)
+  void fetchQrcode()
 })
 
 onBeforeUnmount(() => {
   disposed = true
   stopPolling()
   stopExpireTimer()
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 <template>
