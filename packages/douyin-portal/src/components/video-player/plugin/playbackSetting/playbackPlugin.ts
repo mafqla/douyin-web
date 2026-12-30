@@ -51,6 +51,7 @@ export default class PlaybackPlugin extends Plugin {
   }
 
   afterCreate() {
+    if (!this.root) return
     const { config } = this
     IS_MOBILE = IS_MOBILE || this.domEventType === 'touch'
 
@@ -91,13 +92,14 @@ export default class PlaybackPlugin extends Plugin {
   }
 
   showPanel() {
-    if (!this.config.list || this.config.list.length === 0) {
+    if (!this.config.list || this.config.list.length === 0 || !this.root) {
       return
     }
     Util.addClass(this.root, 'slide-show')
   }
 
   hidePanel() {
+    if (!this.root) return
     Util.removeClass(this.root, 'slide-show')
   }
 
@@ -136,7 +138,7 @@ export default class PlaybackPlugin extends Plugin {
     if (!target.classList.contains('xgplayer-playratio-item')) return
 
     const rate = Number(target.getAttribute('data-id'))
-    if (!rate || rate === this.curValue) return
+    if (!rate || rate === this.curValue || !this.root) return
 
     const curSelected = this.root.querySelector('.selected') as HTMLElement
     Util.addClass(target, 'selected')
@@ -157,6 +159,7 @@ export default class PlaybackPlugin extends Plugin {
   }
 
   changeCurrentText() {
+    if (!this.root) return
     // 优先使用 curValue，如果没有则从 DOM 读取
     let rate = this.curValue as number
     if (!rate) {
@@ -192,6 +195,7 @@ export default class PlaybackPlugin extends Plugin {
     })
     this.changeCurrentText()
 
+    if (!this.root) return
     const rateListContainer = this.root.querySelector(
       '.xgplayer-playratio-wrap'
     )
@@ -220,7 +224,7 @@ export default class PlaybackPlugin extends Plugin {
       this.unbind(this.activeEvent, this.onEnter)
       this.unbind('mouseleave', this.onLeave)
     }
-    this.root.removeEventListener('click', this.onItemClick)
+    this.root?.removeEventListener('click', this.onItemClick)
   }
 
   render() {

@@ -109,7 +109,7 @@ class LiveRefresh extends Plugin {
       // 等待加载完成后再播放
       if (wasPlaying) {
         player.once('loadedmetadata', () => {
-          player.play().catch((err) => {
+          player.play().catch((err: unknown) => {
             console.warn('[LiveRefresh] 自动播放失败:', err)
           })
         })

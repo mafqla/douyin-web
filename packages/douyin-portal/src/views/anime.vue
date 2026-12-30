@@ -12,12 +12,13 @@ const column = ref(5)
 const getData = async () => {
   try {
     const res = await apis.homeFeed(10, 1)
-    res.cards.forEach((item: any) => {
+    const cards = res.cards || []
+    cards.forEach((item: any) => {
       item.aweme = JSON.parse(item.aweme)
     })
     // console.log(res)
 
-    return res.cards
+    return cards
   } catch (error) {
     console.error(error)
   } finally {

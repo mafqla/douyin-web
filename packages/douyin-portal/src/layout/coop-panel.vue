@@ -66,10 +66,12 @@ const settingsModalTabOptions = computed(() => {
 const switchSettingsTab = (key: 'ai' | 'privacy' | 'notification') => {
   settingsModalTab.value = key
 }
-const aiEntryClosed = ref<number>(() => {
-  const local = localStorage.getItem('aiEntryClose')
-  return local === null ? 0 : Number(local) || 0
-})
+const aiEntryClosed = ref<number>(
+  (() => {
+    const local = localStorage.getItem('aiEntryClose')
+    return local === null ? 0 : Number(local) || 0
+  })()
+)
 const aiDialogLoading = ref(false)
 const aiSwitching = ref(false)
 

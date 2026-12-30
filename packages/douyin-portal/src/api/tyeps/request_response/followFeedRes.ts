@@ -36,7 +36,10 @@ export interface IFollowFeedData {
  * @description 关注视频流中的视频信息
  */
 export interface IFollowFeedAweme
-  extends Omit<IAwemeInfo, 'statistics' | 'image_album_music_info'> {
+  extends Omit<
+    IAwemeInfo,
+    'statistics' | 'image_album_music_info' | 'risk_infos'
+  > {
   /**
    * @description 活动视频类型
    */

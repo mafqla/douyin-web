@@ -286,13 +286,14 @@ class ClaritySwitch extends Plugin {
   }
 
   showPanel() {
-    if (!this.clarityList || this.clarityList.length === 0) {
+    if (!this.clarityList || this.clarityList.length === 0 || !this.root) {
       return
     }
     Util.addClass(this.root, 'slide-show')
   }
 
   hidePanel() {
+    if (!this.root) return
     Util.removeClass(this.root, 'slide-show')
   }
 

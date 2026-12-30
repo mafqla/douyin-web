@@ -588,7 +588,7 @@ class miniWin extends Plugin {
     }
   }
 
-  private restoreRootPosition() {
+  restoreRootPosition() {
     const playerRoot = this.player?.root as HTMLElement | undefined
     if (!playerRoot) return
     playerRoot.classList.remove('douyin-mini-pip', 'douyin-mini-fallback', 'douyin-mini-idle')

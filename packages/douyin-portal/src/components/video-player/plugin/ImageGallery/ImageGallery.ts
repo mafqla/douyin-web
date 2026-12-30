@@ -161,6 +161,8 @@ export class ImageGalleryPlugin extends Plugin {
     // 计算每张图片的展示时长
     this.calculateImageDurations()
 
+    if (!this.root) return
+
     // 获取DOM元素
     this.swiperContainer = this.root.querySelector('.image-gallery-plugin')
     this.slidesContainer = this.root.querySelector('.image-gallery-slides')

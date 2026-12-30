@@ -1,4 +1,4 @@
-import type { IImageResource } from '../common/image'
+import type { IImageResource } from '../common/user'
 
 /** @用户列表响应 */
 export interface IAtListRes {
