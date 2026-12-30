@@ -3,43 +3,57 @@
  */
 
 import { settingStore } from '@/stores/setting'
-import { ref, onBeforeMount, watchEffect } from 'vue'
+import { ref, watchEffect } from 'vue'
+
+export type ThemeMode = 'light' | 'dark'
+
+const getInitialTheme = (): ThemeMode => {
+  try {
+    const saved = localStorage.getItem('theme')
+    if (saved === 'light' || saved === 'dark') return saved
+  } catch {
+    // 忽略非法存储值
+  }
+  return 'light'
+}
+
+// 多个组件共用同一份主题状态，避免设置面板和 App 各自维护一份 ref
+const theme = ref<ThemeMode>(getInitialTheme())
+
+const applyTheme = (value: ThemeMode) => {
+  const root = document.documentElement
+  if (value === 'dark') {
+    root.setAttribute('dark', 'true')
+    root.classList.add('dark')
+  } else {
+    root.removeAttribute('dark')
+    root.classList.remove('dark')
+  }
+}
 
 const useTheme = () => {
-  // 使用 ref 创建一个响应式变量来存储当前主题
-  const theme = ref('light') // 默认主题为 'light'
-
-  onBeforeMount(() => {
-    const savedTheme = localStorage.getItem('theme')
-    if (savedTheme) {
-      theme.value = savedTheme
+  const setTheme = (value: ThemeMode) => {
+    theme.value = value
+    try {
+      localStorage.setItem('theme', value)
+    } catch {
+      // 忽略存储异常
     }
-  })
+  }
 
-  // 创建一个切换主题的方法
   const toggleTheme = () => {
-    theme.value = theme.value === 'light' ? 'dark' : 'light'
-    // 将主题保存到本地存储
-    localStorage.setItem('theme', theme.value)
+    setTheme(theme.value === 'light' ? 'dark' : 'light')
   }
 
   const switchTheme = (value: string) => {
-    if (['light', 'dark'].includes(value)) {
-      theme.value = value
-      localStorage.setItem('theme', value)
+    if (value === 'light' || value === 'dark') {
+      setTheme(value)
     }
   }
 
   watchEffect(() => {
     settingStore().theme = theme.value
-    if (theme.value === 'dark') {
-      // document.documentElement.classList.add('dark')
-      document.documentElement.setAttribute('dark', 'true')
-    } else {
-      // document.documentElement.classList.remove('dark')
-      document.documentElement.removeAttribute('dark')
-    }
-    // console.log('theme changed', theme.value)
+    applyTheme(theme.value)
   })
 
   return {
