@@ -6,7 +6,8 @@ import apis from '@/api/apis'
  *
  * 数据来源与抖音网页端保持一致：
  * - 关注：social/count?source=6 的 group 38 表示有正在直播的关注用户，
- *   头像取关注直播列表（webcast/web/feed/follow）首个直播间的房主头像
+ *   头像取关注直播列表（webcast/web/feed/follow）首个直播间的房主头像；
+ *   group 40/41 表示关注有更新，group 41 的 count 为数量徽标
  * - 朋友：social/count?source=6 的 group 53 count
  * - 我的：收藏合集是否有新更新（mix/listcollection），180 秒内复用本地比较结果，
  *   点击“我的”后把当前已更新集数记为已读
@@ -92,7 +93,11 @@ export const sidebarStatusStore = defineStore('sidebar-status', {
   state: () => ({
     /** 正在直播的关注用户头像，空字符串表示不显示 */
     liveAvatarUrl: '',
-    /** 朋友菜单项的更新数量（0 时不显示） */
+    /** 关注菜单项是否有更新（group 40/41） */
+    hasFollowUpdate: false,
+    /** 关注菜单项的更新数量（group 41 count，0 时显示红点） */
+    followUpdateCount: 0,
+    /** 朋友菜单项的更新数量（group 53 count，0 时不显示） */
     friendUpdateCount: 0,
     /** 我的菜单项的更新通知红点 */
     hasMyUpdate: false,
@@ -129,6 +134,9 @@ export const sidebarStatusStore = defineStore('sidebar-status', {
         })
 
         this.friendUpdateCount = Math.max(0, counts.get(53) || 0)
+        this.followUpdateCount = Math.max(0, counts.get(41) || 0)
+        this.hasFollowUpdate =
+          (counts.get(40) || 0) > 0 || (counts.get(41) || 0) > 0
 
         const hasLive = (counts.get(38) || 0) > 0
         if (!hasLive) {
@@ -194,6 +202,8 @@ export const sidebarStatusStore = defineStore('sidebar-status', {
       myUpdateThrottleUntil = 0
       myUpdateRequest = null
       this.liveAvatarUrl = ''
+      this.hasFollowUpdate = false
+      this.followUpdateCount = 0
       this.friendUpdateCount = 0
       this.hasMyUpdate = false
       this.loading = false

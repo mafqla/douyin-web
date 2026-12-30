@@ -5,7 +5,6 @@ export interface MenuMeta {
   icon: string // 图标背景位置
   group?: number // 分组，用于显示分隔线
   hidden?: boolean // 是否在菜单中隐藏
-  dot?: boolean // 是否显示小红点（如：小游戏）
 }
 
 export type MenuRoute = RouteRecordRaw & {
@@ -75,7 +74,7 @@ export const menuRoutes: MenuRoute[] = [
     path: '/microgame',
     name: 'microgame',
     component: () => import('@/views/game.vue'),
-    meta: { title: '小游戏', icon: '-336', group: 3, dot: true }
+    meta: { title: '小游戏', icon: '-336', group: 3 }
   },
   // 以下频道入口已从抖音网页版侧边栏下线，保留路由但不在侧边栏显示
   {
