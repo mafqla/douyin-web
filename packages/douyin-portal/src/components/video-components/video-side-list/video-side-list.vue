@@ -373,7 +373,23 @@ onMounted(() => {
         </div>
         <div class="side-list-header-btn">
           <button class="btn" :class="{ followed: isFollow }">
-            {{ isFollow ? '已关注' : '关注' }}
+            <svg
+              v-if="!isFollow"
+              class="follow-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 14 14"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                d="M7.03 1.5C6.61579 1.5 6.28 1.83579 6.28 2.25L6.28 6.01063L2.25018 6.01064C1.83597 6.01064 1.50018 6.34642 1.50018 6.76064C1.50018 7.17485 1.83597 7.51064 2.25018 7.51064L6.27999 7.51063L6.27998 11.75C6.27998 12.1642 6.61577 12.5 7.02998 12.5C7.4442 12.5 7.77998 12.1642 7.77998 11.75L7.77999 7.51063L11.7498 7.51063C12.164 7.51063 12.4998 7.17484 12.4998 6.76063C12.4998 6.34642 12.164 6.01063 11.7498 6.01063L7.78 6.01063L7.78 2.25C7.78 1.83579 7.44422 1.5 7.03 1.5Z"
+                fill="currentColor"
+              />
+            </svg>
+            <span>{{ isFollow ? '已关注' : '关注' }}</span>
           </button>
         </div>
       </div>
@@ -528,6 +544,7 @@ onMounted(() => {
           height: 22px;
           font-size: 14px;
           font-weight: 500;
+          line-height: 22px;
           max-width: unset;
           overflow: hidden;
           text-overflow: ellipsis;
@@ -542,15 +559,15 @@ onMounted(() => {
 
         .info-number {
           align-items: center;
-          color: rgba(255, 255, 255, 0.9);
+          color: rgba(255, 255, 255, 0.6);
           display: flex;
           font-size: 12px;
           font-weight: 400;
           height: 20px;
+          line-height: 20px;
 
           span {
-            border-left: 1px solid;
-            border-color: #f2f2f4;
+            border-left: 1px solid rgba(255, 255, 255, 0.6);
             display: block;
             height: 10px;
             margin: 0 8px;
@@ -568,32 +585,41 @@ onMounted(() => {
       margin: 0 -8px 0 0;
 
       .btn {
-        display: flex;
-        font-size: 12px;
-        height: 28px;
-        line-height: 28px;
+        display: inline-flex;
+        align-items: center;
         justify-content: center;
+        font-size: 14px;
+        font-weight: 500;
+        width: 88px;
+        min-width: 88px;
+        height: 28px;
+        line-height: 22px;
         margin-right: 8px;
-        min-width: 49px;
         padding: 0 8px;
         text-align: center;
-        border-radius: 4px;
+        border-radius: 8px;
+        cursor: pointer;
 
         background-color: #fe2c55;
         color: #fff;
         text-shadow: none;
         border: none;
 
+        .follow-icon {
+          flex-shrink: 0;
+          margin-right: 4px;
+        }
+
         &:hover {
           background-color: rgba(210, 27, 70, 1);
         }
 
         &.followed {
-          background-color: rgba(255, 255, 255, 0.12);
+          background-color: rgba(242, 242, 244, 0.08);
           color: rgba(255, 255, 255, 0.9);
 
           &:hover {
-            background-color: rgba(255, 255, 255, 0.18);
+            background-color: rgba(242, 242, 244, 0.12);
           }
         }
       }
@@ -628,4 +654,99 @@ onMounted(() => {
   }
 }
 
+@media screen and (min-width: 1440px) and (max-width: 2560px) {
+  .video-side-list {
+    .side-list-header {
+      .side-list-header-info a {
+        height: auto;
+        justify-content: center;
+        gap: 4px;
+
+        .info-author {
+          height: auto;
+          font-size: calc(0.535714vw + 6.28571px);
+          line-height: calc(0.535714vw + 14.2857px);
+        }
+
+        .info-number {
+          height: auto;
+          font-size: calc(0.357143vw + 6.85714px);
+          line-height: calc(0.535714vw + 12.2857px);
+        }
+      }
+
+      .side-list-header-btn .btn {
+        height: calc(0.714286vw + 17.7143px);
+        font-size: calc(0.535714vw + 6.28571px);
+        line-height: calc(0.535714vw + 14.2857px);
+      }
+
+      .side-list-mix-list {
+        .side-list-mix-item {
+          height: calc(0.178571vw + 27.4286px);
+          padding: 0 8px;
+          font-size: calc(0.535714vw + 6.28571px);
+          line-height: calc(0.178571vw + 27.4286px);
+
+          .mix-icon {
+            width: calc(0.357143vw + 10.8571px);
+            height: calc(0.357143vw + 10.8571px);
+          }
+
+          .mix-name {
+            max-width: calc(3.392857vw + 63.1429px);
+          }
+        }
+      }
+    }
+  }
+}
+
+@media screen and (min-width: 2560px) {
+  .video-side-list {
+    .side-list-header {
+      .side-list-header-info a {
+        height: auto;
+        justify-content: center;
+        gap: 4px;
+
+        .info-author {
+          height: auto;
+          font-size: 20px;
+          line-height: 28px;
+        }
+
+        .info-number {
+          height: auto;
+          font-size: 16px;
+          line-height: 26px;
+        }
+      }
+
+      .side-list-header-btn .btn {
+        height: 36px;
+        font-size: 20px;
+        line-height: 28px;
+      }
+
+      .side-list-mix-list {
+        .side-list-mix-item {
+          height: 32px;
+          padding: 0 8px;
+          font-size: 20px;
+          line-height: 32px;
+
+          .mix-icon {
+            width: 20px;
+            height: 20px;
+          }
+
+          .mix-name {
+            max-width: 150px;
+          }
+        }
+      }
+    }
+  }
+}
 </style>

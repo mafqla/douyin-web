@@ -281,6 +281,7 @@ watch(
 
 <style lang="scss" scoped>
 .video-sidebar {
+  --video-tabs-height: 46px;
   // 强制使用 dark 主题变量
   --color-primary: #fe2c55;
   --color-secondary-default: rgba(255, 255, 255, 0.08);
@@ -329,7 +330,7 @@ watch(
 
       &-top {
         padding: 0px 16px;
-        height: 46px;
+        height: var(--video-tabs-height);
 
         &-content {
           color: rgba(249, 249, 249, 0.6);
@@ -359,7 +360,7 @@ watch(
         }
         .video-tabs-title {
           font-size: 14px;
-          line-height: 46px;
+          line-height: var(--video-tabs-height);
           text-align: center;
           font-weight: 400;
           outline: none;
@@ -371,7 +372,7 @@ watch(
           position: relative;
           cursor: pointer;
           margin-right: 16px;
-          line-height: 46px;
+          line-height: var(--video-tabs-height);
 
           &:not(:last-of-type) {
             margin-right: 24px;
@@ -401,7 +402,7 @@ watch(
         left: 0px;
       }
       &-content {
-        height: calc(100% - 46px);
+        height: calc(100% - var(--video-tabs-height));
         scrollbar-width: none;
         flex: 1 1 0%;
         &-item {
@@ -447,13 +448,23 @@ watch(
 
 @media screen and (min-width: 1440px) and (max-width: 2560px) {
   .video-sidebar {
+    --video-tabs-height: calc(2.32143vw + 12.5714px);
     width: 28.5714285714%;
+
+    .related-video-card .video-tabs .video-tabs-bar .video-tabs-title {
+      font-size: calc(0.535714vw + 6.28571px);
+    }
   }
 }
 
 @media screen and (min-width: 2560px) {
   .video-sidebar {
+    --video-tabs-height: 72px;
     width: 656px;
+
+    .related-video-card .video-tabs .video-tabs-bar .video-tabs-title {
+      font-size: 20px;
+    }
   }
 }
 </style>
