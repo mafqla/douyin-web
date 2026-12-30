@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watchEffect, computed } from 'vue'
-import { useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import type { ISugItem } from '@/api/tyeps/request_response/searchSugRes'
 import { useCurrentVideoStore } from '@/stores/current-video'
+import { userStore } from '@/stores/user'
+import { addSearchHistory, getSearchHistoryScope } from '@/utils/search-history'
 
 const currentVideoStore = useCurrentVideoStore()
+const store = userStore()
 
 const isInputClicked = ref(false)
 const isResult = ref(false)
@@ -37,25 +39,50 @@ const placeholderText = computed(() => {
 // 清空搜索框
 const clearSearch = () => {
   searchQuery.value = ''
+  if (sugTimer) {
+    clearTimeout(sugTimer)
+    sugTimer = null
+  }
+  sugSeq++
+  sugList.value = []
 }
+let sugTimer: ReturnType<typeof setTimeout> | null = null
+let sugSeq = 0
+
 /**
- * @description 获取搜索建议
+ * @description 获取搜索建议（防抖 + 丢弃过期响应，避免每次按键都请求上游）
  * @param keyword 搜索关键词
  */
 const fetchSearchSug = async (keyword: string) => {
-  if (!keyword.trim()) {
+  const query = keyword.trim()
+  const seq = ++sugSeq
+  if (!query) {
     sugList.value = []
     return
   }
   try {
-    const res = await apis.getSearchSug(keyword)
-    if (res.status_code === 0) {
-      sugList.value = res.sug_list || []
-    }
+    const res = await apis.getSearchSug(query)
+    if (seq !== sugSeq) return
+    sugList.value = res.status_code === 0 ? res.sug_list || [] : []
   } catch (error) {
-    console.error('获取搜索建议失败:', error)
+    if (seq !== sugSeq) return
     sugList.value = []
   }
+}
+
+const scheduleFetchSearchSug = (keyword: string) => {
+  if (sugTimer) clearTimeout(sugTimer)
+  const query = keyword.trim()
+  if (!query) {
+    sugSeq++
+    sugTimer = null
+    sugList.value = []
+    return
+  }
+  sugTimer = setTimeout(() => {
+    sugTimer = null
+    fetchSearchSug(query)
+  }, 250)
 }
 
 // 监听输入事件，如果用户开始输入，则隐藏
@@ -67,11 +94,11 @@ const handleInput = () => {
     isResult.value = true
     isInputClicked.value = false
     // 获取搜索建议
-    fetchSearchSug(searchQuery.value)
+    scheduleFetchSearchSug(searchQuery.value)
   } else if (searchQuery.value === '') {
     isInputClicked.value = true
     isResult.value = false
-    sugList.value = []
+    scheduleFetchSearchSug('')
   }
 }
 // search-recommend 组件引用
@@ -123,18 +150,27 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
+  if (sugTimer) clearTimeout(sugTimer)
+  sugSeq++
 })
 
-const router = useRouter()
 /**
- * @description: 点击搜索按钮，跳转路由进行搜索
- * @return {*}
+ * @description: 跳转搜索页并记录搜索历史
  */
+const openSearch = (rawKeyword: string) => {
+  const keyword = rawKeyword.trim()
+  if (!keyword) return
+  addSearchHistory(
+    getSearchHistoryScope(store.userInfo?.user?.uid),
+    keyword
+  )
+  window.open(`/search/${encodeURIComponent(keyword)}?type=general`, '_blank')
+  isInputClicked.value = false
+  isResult.value = false
+}
+
 const handleSearch = () => {
-  console.log('搜索关键词：', searchQuery.value)
-  if (searchQuery.value.trim() !== '') {
-    window.open(`/search/${searchQuery.value}?type=general`, '_blank')
-  }
+  openSearch(searchQuery.value)
 }
 </script>
 <template>
@@ -187,19 +223,22 @@ const handleSearch = () => {
     </div>
     <!--|-->
     <div class="center-border"></div>
-    <button @click="handleSearch">
+    <button @click.stop="handleSearch">
       <svg-icon class="icon-search" icon="search" />
       <span class="btn-title">搜索</span>
     </button>
     <search-recommend
       ref="searchRecommendRef"
       v-show="isInputClicked"
-      @click="handleClick"
+      @click.stop
+      @search="openSearch"
     />
     <search-result
       v-show="isResult"
       :searchText="searchQuery"
       :sugList="sugList"
+      @click.stop
+      @select="openSearch"
     />
   </div>
 </template>

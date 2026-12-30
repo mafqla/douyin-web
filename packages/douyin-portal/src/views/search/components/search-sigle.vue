@@ -16,18 +16,13 @@ const { searchResult } = defineProps({
 const videoRefs = ref<HTMLElement[]>([])
 // 当前在可视区域的索引
 const currentIndex = ref(0)
+const observedElements = new Set<HTMLElement>()
 const intersectionObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
       if (entry.isIntersecting) {
-        // entry.target.querySelector('video')?.play()
-        // 找到当前进入可视区域的视频元素在videoRefs数组中的索引
-        currentIndex.value = Array.from(videoRefs.value).indexOf(
-          entry.target as HTMLElement
-        )
-        console.log('当前在可视区域的索引:', currentIndex.value)
-      } else {
-        // entry.target.querySelector('video')?.pause()
+        const index = videoRefs.value.indexOf(entry.target as HTMLElement)
+        if (index !== -1) currentIndex.value = index
       }
     })
   },
@@ -40,12 +35,26 @@ const intersectionObserver = new IntersectionObserver(
 
 const isActiveIndex = (index: number) => index === currentIndex.value
 
-// 监听 videoRefs 数组的变化
+// 监听 videoRefs 数组变化：只观察新增节点，取消观察已移除节点，避免重复观察和泄漏
 watchEffect(() => {
-  // console.log(videoRefs.value)
-  videoRefs.value.forEach((item) => {
-    intersectionObserver.observe(item)
+  const current = new Set(videoRefs.value.filter(Boolean))
+  observedElements.forEach((el) => {
+    if (!current.has(el)) {
+      intersectionObserver.unobserve(el)
+      observedElements.delete(el)
+    }
   })
+  current.forEach((el) => {
+    if (!observedElements.has(el)) {
+      intersectionObserver.observe(el)
+      observedElements.add(el)
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  intersectionObserver.disconnect()
+  observedElements.clear()
 })
 </script>
 <template>

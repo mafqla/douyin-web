@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import apis from '@/api/apis'
 import type { Word } from '@/api/tyeps/request_response/searchResponse'
 import { useCurrentVideoStore } from '@/stores/current-video'
 
 const currentVideoStore = useCurrentVideoStore()
 
+const emit = defineEmits<{
+  (e: 'search', keyword: string): void
+}>()
+
 // 猜你想搜列表
 const guessList = ref<Word[]>([])
+let guessSeq = 0
 
 /**
  * @description 获取猜你想搜列表
@@ -15,14 +20,17 @@ const guessList = ref<Word[]>([])
  * @param from_group_id 视频group_id（可选）
  */
 const getGuessList = async (query?: string, from_group_id?: string) => {
-  const res = await apis.searchSuggest(query, from_group_id)
-  if (res && Array.isArray(res.data)) {
-    guessList.value.length = 0
-    res.data.forEach((item) => {
-      if (Array.isArray(item.words)) {
-        guessList.value = item.words.splice(0, 8)
-      }
-    })
+  const seq = ++guessSeq
+  try {
+    const res = await apis.searchSuggest(query, from_group_id)
+    if (seq !== guessSeq) return
+    const group = Array.isArray(res?.data)
+      ? res.data.find((item) => Array.isArray(item.words))
+      : undefined
+    guessList.value = group ? group.words.slice(0, 8) : []
+  } catch {
+    if (seq !== guessSeq) return
+    guessList.value = []
   }
 }
 
@@ -32,25 +40,30 @@ const getGuessList = async (query?: string, from_group_id?: string) => {
 const refresh = () => {
   const groupId = currentVideoStore.currentGroupId || ''
   const suggestWord = currentVideoStore.searchSuggestWord?.word || ''
-  getGuessList(suggestWord, groupId)
+  return getGuessList(suggestWord, groupId)
 }
 
 defineExpose({
   refresh
 })
-const goToSearch = (keyword: string) => {
-  const searchUrl = `${window.location.origin}/search/${keyword}`
-  window.open(searchUrl, '_blank')
-}
+
 // 实现换一换
 const refreshing = ref(false)
-const refreshGuess = () => {
+let refreshTimer: ReturnType<typeof setTimeout> | null = null
+const refreshGuess = async () => {
   refreshing.value = true
-  refresh()
-  setTimeout(() => {
+  await refresh()
+  if (refreshTimer) clearTimeout(refreshTimer)
+  refreshTimer = setTimeout(() => {
     refreshing.value = false
+    refreshTimer = null
   }, 200)
 }
+
+onUnmounted(() => {
+  if (refreshTimer) clearTimeout(refreshTimer)
+  guessSeq++
+})
 </script>
 <template>
   <div class="search-guess-top">
@@ -78,7 +91,7 @@ const refreshGuess = () => {
     <div
       class="search-guess-box"
       v-for="(item, index) in guessList"
-      :key="item.id"
+      :key="`${item.word}-${index}`"
     >
       <div
         class="search-guess-box-title main-box"
@@ -91,7 +104,7 @@ const refreshGuess = () => {
           :class="{
             recommend: index <= 1
           }"
-          @click="goToSearch(item.word)"
+          @click="emit('search', item.word)"
           >{{ item.word }}
         </span>
       </div>

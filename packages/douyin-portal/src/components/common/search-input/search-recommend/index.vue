@@ -2,6 +2,13 @@
 import { ref } from 'vue'
 
 const searchGuessRef = ref()
+const emit = defineEmits<{
+  (e: 'search', keyword: string): void
+}>()
+
+const handleSearch = (keyword: string) => {
+  emit('search', keyword)
+}
 
 /**
  * 刷新猜你想搜列表
@@ -21,9 +28,9 @@ defineExpose({
         class="search-recommend-container search-recommend-box"
         style="height: unset"
       >
-        <search-history />
-        <search-guess ref="searchGuessRef" />
-        <search-hot />
+        <search-history @search="handleSearch" />
+        <search-guess ref="searchGuessRef" @search="handleSearch" />
+        <search-hot @search="handleSearch" />
       </div>
     </div>
   </div>

@@ -1,29 +1,97 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-//历史记录
-const historyList = ref([
-  { id: 1, text: '曝一中国学者遭他国调查' },
-  { id: 2, text: '白云苍狗' },
-  { id: 3, text: '俄称一架苏24战机坠毁' },
-  { id: 4, text: '大量空客飞机或将停飞' },
-  { id: 5, text: '北大多名女生疑遇杀猪盘' }
-])
-//删除历史记录
-const deleteHistory = (index: number) => {
-  // console.log(id)
-  historyList.value.splice(index, 1)
-  //todo:调用接口删除历史记录
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { userStore } from '@/stores/user'
+import {
+  clearSearchHistory,
+  getSearchHistory,
+  getSearchHistoryScope,
+  removeSearchHistory,
+  SEARCH_AI_HISTORY_PREFIX,
+  SEARCH_HISTORY_PREFIX,
+  SEARCH_HISTORY_UPDATED_EVENT,
+  type SearchHistoryItem
+} from '@/utils/search-history'
+
+const emit = defineEmits<{
+  (e: 'search', keyword: string): void
+}>()
+
+const store = userStore()
+const scope = computed(() =>
+  getSearchHistoryScope(store.userInfo?.user?.uid)
+)
+
+// 搜索历史（抖音网页端保存在本地加密存储中）
+const historyList = ref<SearchHistoryItem[]>([])
+const expanded = ref(false)
+
+const loadHistory = () => {
+  historyList.value = getSearchHistory(scope.value)
+}
+const visibleHistory = computed(() =>
+  expanded.value ? historyList.value : historyList.value.slice(0, 5)
+)
+
+// 删除历史记录
+const deleteHistory = (item: SearchHistoryItem) => {
+  historyList.value = removeSearchHistory(scope.value, item.text)
 }
 
-//清空历史记录
+// 清空历史记录
 const clearHistory = () => {
+  clearSearchHistory(scope.value)
   historyList.value = []
+  expanded.value = false
 }
+
+const handleSelect = (item: SearchHistoryItem) => {
+  if (!item.text) return
+  emit('search', item.text)
+}
+
+const handleHistoryUpdated = (event: Event) => {
+  const detail = (event as CustomEvent<{ scope?: string }>).detail
+  if (!detail?.scope || detail.scope === scope.value) {
+    loadHistory()
+  }
+}
+
+const handleStorage = (event: StorageEvent) => {
+  if (!event.key) {
+    loadHistory()
+    return
+  }
+  const currentScope = scope.value
+  const relatedKeys = [
+    `${SEARCH_AI_HISTORY_PREFIX}${currentScope}`,
+    `${SEARCH_HISTORY_PREFIX}${currentScope}`,
+    `${SEARCH_HISTORY_PREFIX}${currentScope}_updateTime`
+  ]
+  if (relatedKeys.includes(event.key)) {
+    loadHistory()
+  }
+}
+
+watch(scope, () => {
+  expanded.value = false
+  loadHistory()
+})
+
+onMounted(() => {
+  loadHistory()
+  window.addEventListener(SEARCH_HISTORY_UPDATED_EVENT, handleHistoryUpdated)
+  window.addEventListener('storage', handleStorage)
+})
+
+onUnmounted(() => {
+  window.removeEventListener(SEARCH_HISTORY_UPDATED_EVENT, handleHistoryUpdated)
+  window.removeEventListener('storage', handleStorage)
+})
 </script>
 <template>
   <div class="search-history" v-if="historyList.length !== 0">
     <span class="search-history-title">历史记录</span>
-    <div class="clear-history-btn" @click.stop.event="clearHistory">
+    <div class="clear-history-btn" @click.stop="clearHistory">
       <svg
         width="14"
         height="14"
@@ -48,12 +116,14 @@ const clearHistory = () => {
   </div>
   <div class="search-history-container" v-if="historyList.length !== 0">
     <div
-      v-for="(item, index) in historyList"
-      :key="item.id"
+      v-for="item in visibleHistory"
+      :key="item.text"
       class="search-history-box"
+      :title="item.text"
+      @click.stop="handleSelect(item)"
     >
       <span class="search-history-box-text">{{ item.text }}</span>
-      <div class="search-history-clear-icon" @click.stop="deleteHistory(index)">
+      <div class="search-history-clear-icon" @click.stop="deleteHistory(item)">
         <svg
           width="14"
           height="14"
@@ -74,16 +144,18 @@ const clearHistory = () => {
       </div>
     </div>
     <div
+      v-if="historyList.length > 5"
       class="search-history-expand-icon"
       style="width: 22px"
-      v-if="historyList.length >= 5"
+      @click.stop="expanded = !expanded"
     >
       <svg
         width="12"
         height="12"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        class=""
+        class="expand-arrow"
+        :class="{ expanded }"
         viewBox="0 0 12 12"
       >
         <path
@@ -225,5 +297,13 @@ html.dark .close-icon {
   margin-left: 8px;
   margin-top: 8px;
   width: 22px;
+
+  .expand-arrow {
+    transition: transform 0.2s;
+  }
+
+  .expand-arrow.expanded {
+    transform: rotate(180deg);
+  }
 }
 </style>

@@ -1,23 +1,25 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import apis from '@/api/apis'
 import type { IListItem } from '@/api/tyeps/request_response/hotSearchRes'
+const emit = defineEmits<{
+  (e: 'search', keyword: string): void
+}>()
 // 热榜
 const hotList = ref<IListItem[]>([])
 
 const getHotList = async () => {
-  const res = await apis.getHotSearch()
-  hotList.value = res.data.word_list.slice(0, 6)
+  try {
+    const res = await apis.getHotSearch()
+    const list = res?.data?.word_list
+    hotList.value = Array.isArray(list) ? list.slice(0, 6) : []
+  } catch {
+    hotList.value = []
+  }
 }
 onMounted(() => {
   getHotList()
 })
-const goToSearch = (keyword: string) => {
-  const searchUrl = `${window.location.origin}/search/${encodeURIComponent(
-    keyword
-  )}`
-  window.open(searchUrl, '_blank')
-}
 </script>
 <template>
   <div class="search-hot-top">
@@ -26,7 +28,7 @@ const goToSearch = (keyword: string) => {
   <div class="search-hot-container">
     <div
       v-for="(item, index) in hotList"
-      :key="item.sentence_id"
+      :key="item.sentence_id || `${item.word}-${index}`"
       class="search-hot-box"
       :class="{
         'hot-box-top': index === 0,
@@ -41,7 +43,7 @@ const goToSearch = (keyword: string) => {
         <div class="hot-box-icon-num" v-if="index >= 4">
           {{ index }}
         </div>
-        <span class="hot-box-text" @click="goToSearch(item.word)">{{
+        <span class="hot-box-text" @click="emit('search', item.word)">{{
           item.word
         }}</span>
         <!-- <img

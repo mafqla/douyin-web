@@ -3,6 +3,10 @@ import { computed, toRefs } from 'vue'
 import type { ISugItem } from '@/api/tyeps/request_response/searchSugRes'
 import { highlightKeyword } from '@/utils/html'
 
+const emit = defineEmits<{
+  (e: 'select', keyword: string): void
+}>()
+
 const props = defineProps<{
   /** 搜索关键词 */
   searchText: string
@@ -41,7 +45,13 @@ const highlightedText = (text: string) =>
   <div class="search-result">
     <div class="search-result-content">
       <template v-for="item in resultList" :key="item.id">
-        <div class="search-result-box">
+        <div
+          class="search-result-box"
+          role="button"
+          tabindex="0"
+          @click="emit('select', item.searchResultText)"
+          @keydown.enter="emit('select', item.searchResultText)"
+        >
           <!-- 搜索建议文本 -->
           <span
             class="search-result-text"
