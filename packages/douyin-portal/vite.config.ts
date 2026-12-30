@@ -14,6 +14,7 @@ export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const isProd = mode === 'prod'
 
+  const apiProxyTarget = env.VITE_API_PROXY_TARGET || env.VITE_BASE_URL
   return {
     optimizeDeps: {
       // unplugin-vue-components 注入的 Element Plus 样式依赖在动态路由首次加载时才可见，
@@ -31,12 +32,12 @@ export default defineConfig(({ command, mode }) => {
       ]
     },
     server: {
-      host: '127.0.0.1',
+      host: '0.0.0.0',
       port: 3000,
       // open: true,
       proxy: {
         '/api': {
-          target: env.VITE_BASE_URL,
+          target: apiProxyTarget,
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api/, '')
         },
