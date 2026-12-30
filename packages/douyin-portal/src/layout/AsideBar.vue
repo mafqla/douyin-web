@@ -7,7 +7,7 @@ import { computed, toRef, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { menuRoutes } from '@/router/routes'
 import CoopPanel from './coop-panel.vue'
-import { DyPopover } from '@/components/ui/popover'
+import FooterDropdown, { type FooterMenuItem } from './footer-dropdown.vue'
 
 // 菜单项类型
 interface MenuItem {
@@ -16,7 +16,6 @@ interface MenuItem {
   path: string
   iconOffset: string
   groupId?: number
-  dot?: boolean
 }
 
 const router = useRouter()
@@ -25,6 +24,99 @@ const currentTheme = toRef(settingStore(), 'theme')
 const user = userStore()
 const videosControl = videosCtrolStore()
 const sidebarStatus = sidebarStatusStore()
+
+// 底部按钮面板（设置 / 业务合作 / 帮助）
+type FooterPanelKey = 'settings' | 'cooperation' | 'help'
+const activeFooterPanel = ref<FooterPanelKey | null>(null)
+const footerPanelLocked = ref(false)
+let footerPanelTimer: ReturnType<typeof setTimeout> | null = null
+
+const cancelCloseFooterPanel = () => {
+  if (footerPanelTimer) {
+    clearTimeout(footerPanelTimer)
+    footerPanelTimer = null
+  }
+}
+const openFooterPanel = (key: FooterPanelKey) => {
+  cancelCloseFooterPanel()
+  activeFooterPanel.value = key
+}
+const scheduleCloseFooterPanel = () => {
+  if (footerPanelLocked.value) return
+  cancelCloseFooterPanel()
+  footerPanelTimer = setTimeout(() => {
+    activeFooterPanel.value = null
+    footerPanelTimer = null
+  }, 120)
+}
+const toggleFooterPanel = (key: FooterPanelKey) => {
+  if (activeFooterPanel.value === key) {
+    activeFooterPanel.value = null
+  } else {
+    openFooterPanel(key)
+  }
+}
+const closeFooterPanel = () => {
+  cancelCloseFooterPanel()
+  if (footerPanelLocked.value) return
+  activeFooterPanel.value = null
+}
+const onFooterDialogOpen = () => {
+  footerPanelLocked.value = true
+  cancelCloseFooterPanel()
+}
+const onFooterDialogClose = () => {
+  footerPanelLocked.value = false
+  cancelCloseFooterPanel()
+  activeFooterPanel.value = null
+}
+const openCoopHome = () => {
+  window.open('https://www.douyin.com/home', '_blank', 'noopener')
+}
+
+// 反馈入口（feelgood）：与网页端一致点击后移除红点
+const feelgoodRedDot = ref(localStorage.getItem('fgEntryClicked') !== '1')
+const onFeelgoodClick = () => {
+  feelgoodRedDot.value = false
+  localStorage.setItem('fgEntryClicked', '1')
+}
+
+// 业务合作下拉菜单（对应网页端 cooperationDropdownItemsV2）
+const cooperationItems: FooterMenuItem[] = [
+  {
+    key: 'about_douyin',
+    text: '关于抖音',
+    subMenu: [
+      { key: 'home_site', text: '官方网站', url: 'https://www.douyin.com/home' },
+      { key: 'about_us', text: '关于我们', url: 'https://www.douyin.com/aboutus/#culture' },
+      { key: 'join_us', text: '加入我们', url: 'https://www.douyin.com/aboutus/#join' },
+      { key: 'contact_us', text: '联系我们', url: 'https://www.douyin.com/aboutus/#contact' },
+      { key: 'rule_center', text: '规则中心', url: 'https://www.douyin.com/rule/main' }
+    ]
+  },
+  {
+    key: 'creator_service',
+    text: '创作服务',
+    subMenu: [
+      { key: 'creator_center', text: '创作者中心', url: 'https://creator.douyin.com/creator-micro/home?enter_from=dou_web' },
+      { key: 'certification', text: '身份认证', url: 'https://creator.douyin.com/creator-micro/certification' },
+      { key: 'mcn', text: 'MCN入驻', url: 'https://creator.douyin.com' },
+      { key: 'institution', text: '社会机构入驻', url: 'https://creator.douyin.com/creator-micro/cert_progress' }
+    ]
+  },
+  { key: 'douyin_trust', text: '安全与信任中心', url: 'https://95152.douyin.com/' },
+  { key: 'live_pal', text: '抖音直播伴侣', url: 'https://streamingtool.douyin.com/?enterfrom=douyin_web_open_livepro' },
+  { key: 'ecommerce', text: '抖音电商', url: 'https://douyinec.com/' },
+  { key: 'life_service', text: '生活服务', url: 'https://life.douyin.com/partner' },
+  { key: 'ad_serving', text: '广告投放', url: 'https://www.oceanengine.com/resource/douyin?source=douyin-pc' },
+  { key: 'open_platform', text: '开放平台', url: 'https://developer.open-douyin.com/?source=douyin_web' }
+]
+
+// 帮助下拉菜单
+const helpItems: FooterMenuItem[] = [
+  { key: 'common_problem', text: '常见问题', url: 'https://www.douyin.com/help' },
+  { key: 'feedback_online', text: '我的客服', url: 'https://www.douyin.com/help' }
+]
 
 // 与抖音网页端一致：登录后以及切换侧边栏路由时刷新关注直播头像、朋友徽标和我的红点
 watch(
@@ -46,6 +138,13 @@ const friendBadgeText = computed(() => {
     : String(sidebarStatus.friendUpdateCount)
 })
 
+// 关注菜单项更新数量展示
+const followBadgeText = computed(() => {
+  return sidebarStatus.followUpdateCount > 99
+    ? '99+'
+    : String(sidebarStatus.followUpdateCount)
+})
+
 // 刷新按钮状态
 const isRefreshing = ref(false)
 const hoveredMenuPath = ref<string | null>(null)
@@ -64,8 +163,7 @@ const navMenuList = computed<MenuItem[]>(() => {
       title: route.meta?.title || '',
       path: route.path as string,
       iconOffset: route.meta?.icon || '0',
-      groupId: route.meta?.group,
-      dot: route.meta?.dot
+      groupId: route.meta?.group
     }))
 })
 
@@ -248,6 +346,28 @@ const openDownloadPage = () => {
                         draggable="false"
                       />
                     </div>
+                    <!-- 关注：更新数量徽标（无数量时显示红点） -->
+                    <div
+                      class="nav-menu__count-badge"
+                      :class="{
+                        'nav-menu__count-badge--wide':
+                          sidebarStatus.followUpdateCount > 9
+                      }"
+                      v-else-if="
+                        menu.path === '/follow' &&
+                        sidebarStatus.hasFollowUpdate &&
+                        sidebarStatus.followUpdateCount > 0
+                      "
+                    >
+                      {{ followBadgeText }}
+                    </div>
+                    <span
+                      class="nav-menu__status-dot"
+                      v-else-if="
+                        menu.path === '/follow' &&
+                        sidebarStatus.hasFollowUpdate
+                      "
+                    ></span>
                     <!-- 朋友：更新数量徽标 -->
                     <div
                       class="nav-menu__count-badge"
@@ -293,8 +413,7 @@ const openDownloadPage = () => {
                       </svg>
                     </div>
                   </div>
-                  <span v-if="menu.dot" class="nav-menu__dot"></span>
-                </div>
+                                  </div>
               </div>
               <div v-if="shouldShowDivider(index)" class="nav-menu__divider" :class="{ 'nav-menu__divider--expand-only': shouldShowExpandOnlyDivider(index) }"></div>
             </template>
@@ -405,15 +524,18 @@ const openDownloadPage = () => {
               >京ICP备16016397号-3</a
             >
           </div>
-          <div class="footer-actions">
-            <DyPopover
-              position="topLeft"
-              trigger="hover"
-              :z-index="100"
-              :theme="false"
-              :popover-style="{ left: '-24px', boxShadow: 'unset' }"
+          <div class="footer-actions footer-actions--feelgood">
+            <div
+              class="XXWRlaaY footer-action-wrap"
+              @mouseenter="openFooterPanel('settings')"
+              @mouseleave="scheduleCloseFooterPanel"
             >
-              <div class="footer-action" title="设置">
+              <div
+                class="UgsDQUDw ww9n8F95 footer-action"
+                :class="{ ML_awFAF: activeFooterPanel === 'settings' }"
+                title="设置"
+                @click="toggleFooterPanel('settings')"
+              >
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -430,44 +552,112 @@ const openDownloadPage = () => {
                   ></path>
                 </svg>
               </div>
-              <template #content>
-                <coop-panel />
-              </template>
-            </DyPopover>
-            <div class="footer-action" title="业务合作">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                focusable="false"
-              >
-                <path
-                  fill-rule="evenodd"
-                  clip-rule="evenodd"
-                  d="M5.68365 7.62549C5.68365 6.55301 6.55307 5.68359 7.62555 5.68359C8.69803 5.68359 9.56744 6.55301 9.56744 7.62549C9.56744 8.69797 8.69803 9.56738 7.62555 9.56738C6.55307 9.56738 5.68365 8.69797 5.68365 7.62549ZM7.62555 4.18359C5.72464 4.18359 4.18365 5.72458 4.18365 7.62549C4.18365 9.52639 5.72464 11.0674 7.62555 11.0674C9.52645 11.0674 11.0674 9.52639 11.0674 7.62549C11.0674 5.72458 9.52645 4.18359 7.62555 4.18359ZM5.68365 16.3741C5.68365 15.3017 6.55307 14.4322 7.62555 14.4322C8.69803 14.4322 9.56744 15.3017 9.56744 16.3741C9.56744 17.4466 8.69803 18.316 7.62555 18.316C6.55307 18.316 5.68365 17.4466 5.68365 16.3741ZM7.62555 12.9322C5.72464 12.9322 4.18365 14.4732 4.18365 16.3741C4.18365 18.275 5.72464 19.816 7.62555 19.816C9.52646 19.816 11.0674 18.275 11.0674 16.3741C11.0674 14.4732 9.52646 12.9322 7.62555 12.9322ZM16.3741 5.68359C15.3017 5.68359 14.4322 6.55301 14.4322 7.62549C14.4322 8.69797 15.3017 9.56738 16.3741 9.56738C17.4466 9.56738 18.316 8.69797 18.316 7.62549C18.316 6.55301 17.4466 5.68359 16.3741 5.68359ZM12.9322 7.62549C12.9322 5.72458 14.4732 4.18359 16.3741 4.18359C18.275 4.18359 19.816 5.72458 19.816 7.62549C19.816 9.52639 18.275 11.0674 16.3741 11.0674C14.4732 11.0674 12.9322 9.52639 12.9322 7.62549ZM14.4322 16.3741C14.4322 15.3017 15.3017 14.4322 16.3741 14.4322C17.4466 14.4322 18.316 15.3017 18.316 16.3741C18.316 17.4466 17.4466 18.316 16.3741 18.316C15.3017 18.316 14.4322 17.4466 14.4322 16.3741ZM16.3741 12.9322C14.4732 12.9322 12.9322 14.4732 12.9322 16.3741C12.9322 18.275 14.4732 19.816 16.3741 19.816C18.275 19.816 19.816 18.275 19.816 16.3741C19.816 14.4732 18.275 12.9322 16.3741 12.9322Z"
-                  fill="currentColor"
-                ></path>
-              </svg>
+              <CoopPanel
+                v-if="activeFooterPanel === 'settings'"
+                @close="closeFooterPanel"
+                @dialog-open="onFooterDialogOpen"
+                @dialog-close="onFooterDialogClose"
+                @mouseenter="cancelCloseFooterPanel"
+                @mouseleave="scheduleCloseFooterPanel"
+              />
             </div>
-            <div class="footer-action" title="帮助">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                focusable="false"
-                id="douyin-sidebar-new"
+            <div
+              class="XXWRlaaY footer-action-wrap"
+              @mouseenter="openFooterPanel('cooperation')"
+              @mouseleave="scheduleCloseFooterPanel"
+            >
+              <div
+                class="UgsDQUDw ww9n8F95 footer-action"
+                :class="{ ML_awFAF: activeFooterPanel === 'cooperation' }"
+                title="业务合作"
+                @click="openCoopHome"
               >
-                <path
-                  fill-rule="evenodd"
-                  clip-rule="evenodd"
-                  d="M11.9999 4.75C7.99575 4.75 4.74976 7.99599 4.74976 12.0001C4.74976 16.0043 7.99575 19.2502 11.9999 19.2502C16.004 19.2502 19.25 16.0043 19.25 12.0001C19.25 10.5774 18.841 9.2525 18.1344 8.13394C16.8488 6.0989 14.5816 4.75 11.9999 4.75ZM3.24976 12.0001C3.24976 7.16756 7.16732 3.25 11.9999 3.25C15.1176 3.25 17.8537 4.88105 19.4025 7.33284C20.2561 8.68408 20.75 10.2856 20.75 12.0001C20.75 16.8327 16.8324 20.7502 11.9999 20.7502C7.16732 20.7502 3.24976 16.8327 3.24976 12.0001ZM8.25 10C8.25 7.92894 9.92894 6.25 12 6.25C14.0711 6.25 15.75 7.92894 15.75 10C15.75 11.8142 14.4617 13.3275 12.75 13.675V14.5H11.25V13C11.25 12.5858 11.5858 12.25 12 12.25C13.2426 12.25 14.25 11.2426 14.25 10C14.25 8.75736 13.2426 7.75 12 7.75C10.7574 7.75 9.75 8.75736 9.75 10H8.25ZM13.25 16.5625C13.25 17.2528 12.6903 17.8125 12 17.8125C11.3097 17.8125 10.75 17.2528 10.75 16.5625C10.75 15.8722 11.3097 15.3125 12 15.3125C12.6903 15.3125 13.25 15.8722 13.25 16.5625Z"
-                  fill="currentColor"
-                ></path>
-              </svg>
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  focusable="false"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    clip-rule="evenodd"
+                    d="M5.68365 7.62549C5.68365 6.55301 6.55307 5.68359 7.62555 5.68359C8.69803 5.68359 9.56744 6.55301 9.56744 7.62549C9.56744 8.69797 8.69803 9.56738 7.62555 9.56738C6.55307 9.56738 5.68365 8.69797 5.68365 7.62549ZM7.62555 4.18359C5.72464 4.18359 4.18365 5.72458 4.18365 7.62549C4.18365 9.52639 5.72464 11.0674 7.62555 11.0674C9.52645 11.0674 11.0674 9.52639 11.0674 7.62549C11.0674 5.72458 9.52645 4.18359 7.62555 4.18359ZM5.68365 16.3741C5.68365 15.3017 6.55307 14.4322 7.62555 14.4322C8.69803 14.4322 9.56744 15.3017 9.56744 16.3741C9.56744 17.4466 8.69803 18.316 7.62555 18.316C6.55307 18.316 5.68365 17.4466 5.68365 16.3741ZM7.62555 12.9322C5.72464 12.9322 4.18365 14.4732 4.18365 16.3741C4.18365 18.275 5.72464 19.816 7.62555 19.816C9.52646 19.816 11.0674 18.275 11.0674 16.3741C11.0674 14.4732 9.52646 12.9322 7.62555 12.9322ZM16.3741 5.68359C15.3017 5.68359 14.4322 6.55301 14.4322 7.62549C14.4322 8.69797 15.3017 9.56738 16.3741 9.56738C17.4466 9.56738 18.316 8.69797 18.316 7.62549C18.316 6.55301 17.4466 5.68359 16.3741 5.68359ZM12.9322 7.62549C12.9322 5.72458 14.4732 4.18359 16.3741 4.18359C18.275 4.18359 19.816 5.72458 19.816 7.62549C19.816 9.52639 18.275 11.0674 16.3741 11.0674C14.4732 11.0674 12.9322 9.52639 12.9322 7.62549ZM14.4322 16.3741C14.4322 15.3017 15.3017 14.4322 16.3741 14.4322C17.4466 14.4322 18.316 15.3017 18.316 16.3741C18.316 17.4466 17.4466 18.316 16.3741 18.316C15.3017 18.316 14.4322 17.4466 14.4322 16.3741ZM16.3741 12.9322C14.4732 12.9322 12.9322 14.4732 12.9322 16.3741C12.9322 18.275 14.4732 19.816 16.3741 19.816C18.275 19.816 19.816 18.275 19.816 16.3741C19.816 14.4732 18.275 12.9322 16.3741 12.9322Z"
+                    fill="currentColor"
+                  ></path>
+                </svg>
+              </div>
+              <FooterDropdown
+                v-if="activeFooterPanel === 'cooperation'"
+                :items="cooperationItems"
+                @close="closeFooterPanel"
+                @mouseenter="cancelCloseFooterPanel"
+                @mouseleave="scheduleCloseFooterPanel"
+              />
+            </div>
+            <div
+              class="XXWRlaaY footer-action-wrap"
+              @mouseenter="openFooterPanel('help')"
+              @mouseleave="scheduleCloseFooterPanel"
+            >
+              <div
+                class="UgsDQUDw ww9n8F95 footer-action"
+                :class="{ ML_awFAF: activeFooterPanel === 'help' }"
+                title="帮助"
+                @click="toggleFooterPanel('help')"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="24"
+                  height="24"
+                  focusable="false"
+                  id="douyin-sidebar-new"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    clip-rule="evenodd"
+                    d="M11.9999 4.75C7.99575 4.75 4.74976 7.99599 4.74976 12.0001C4.74976 16.0043 7.99575 19.2502 11.9999 19.2502C16.004 19.2502 19.25 16.0043 19.25 12.0001C19.25 10.5774 18.841 9.2525 18.1344 8.13394C16.8488 6.0989 14.5816 4.75 11.9999 4.75ZM3.24976 12.0001C3.24976 7.16756 7.16732 3.25 11.9999 3.25C15.1176 3.25 17.8537 4.88105 19.4025 7.33284C20.2561 8.68408 20.75 10.2856 20.75 12.0001C20.75 16.8327 16.8324 20.7502 11.9999 20.7502C7.16732 20.7502 3.24976 16.8327 3.24976 12.0001ZM8.25 10C8.25 7.92894 9.92894 6.25 12 6.25C14.0711 6.25 15.75 7.92894 15.75 10C15.75 11.8142 14.4617 13.3275 12.75 13.675V14.5H11.25V13C11.25 12.5858 11.5858 12.25 12 12.25C13.2426 12.25 14.25 11.2426 14.25 10C14.25 8.75736 13.2426 7.75 12 7.75C10.7574 7.75 9.75 8.75736 9.75 10H8.25ZM13.25 16.5625C13.25 17.2528 12.6903 17.8125 12 17.8125C11.3097 17.8125 10.75 17.2528 10.75 16.5625C10.75 15.8722 11.3097 15.3125 12 15.3125C12.6903 15.3125 13.25 15.8722 13.25 16.5625Z"
+                    fill="currentColor"
+                  ></path>
+                </svg>
+              </div>
+              <FooterDropdown
+                v-if="activeFooterPanel === 'help'"
+                :items="helpItems"
+                @close="closeFooterPanel"
+                @mouseenter="cancelCloseFooterPanel"
+                @mouseleave="scheduleCloseFooterPanel"
+              />
+            </div>
+            <div
+              class="FErLRYP4 footer-action footer-action--feelgood"
+              :class="{ redDot: feelgoodRedDot }"
+              id="btn-feelgood"
+              data-fg_entry_style_display=""
+              title="意见反馈"
+              @click="onFeelgoodClick"
+            >
+              <span role="img" class="semi-icon semi-icon-default">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  width="1em"
+                  height="1em"
+                  focusable="false"
+                  style="font-size: 24px"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    clip-rule="evenodd"
+                    d="M8.01614 5.35657C6.7735 5.35657 5.76614 6.36392 5.76614 7.60656V16.3935C5.76614 17.6362 6.7735 18.6435 8.01614 18.6435H12H13.329V16.4887C13.329 14.9699 14.5602 13.7387 16.079 13.7387H18.2339V12.0001V7.60657C18.2339 6.36393 17.2265 5.35657 15.9839 5.35657H12H8.01614ZM15.8346 17.9386C15.5574 18.232 15.2093 18.4426 14.829 18.5535V16.4887C14.829 15.7983 15.3886 15.2387 16.079 15.2387H18.1105C18.0071 15.5379 17.8408 15.8147 17.6195 16.049L15.8346 17.9386ZM4.26614 7.60656C4.26614 5.5355 5.94508 3.85657 8.01614 3.85657H12H15.9839C18.0549 3.85657 19.7339 5.5355 19.7339 7.60657V12.0001V14.5039C19.7339 15.4615 19.3675 16.3828 18.7099 17.079L16.925 18.9686C16.2166 19.7185 15.2306 20.1435 14.1989 20.1435H12H8.01614C5.94508 20.1435 4.26614 18.4646 4.26614 16.3935V7.60656ZM8.25 8.42126C8.25 8.00705 8.58579 7.67126 9 7.67126H15C15.4142 7.67126 15.75 8.00705 15.75 8.42126C15.75 8.83548 15.4142 9.17126 15 9.17126H9C8.58579 9.17126 8.25 8.83548 8.25 8.42126ZM8.25 11.8199C8.25 11.4057 8.58579 11.0699 9 11.0699H12C12.4142 11.0699 12.75 11.4057 12.75 11.8199C12.75 12.2342 12.4142 12.5699 12 12.5699H9C8.58579 12.5699 8.25 12.2342 8.25 11.8199Z"
+                    fill="currentColor"
+                  ></path>
+                </svg>
+              </span>
             </div>
           </div>
         </div>
@@ -539,7 +729,7 @@ const openDownloadPage = () => {
     padding: 12px 0;
     display: flex;
     z-index: 2;
-    background-color: var(--color-bg-b0);
+    background: var(--color-bg-b0-unique, var(--color-bg-b0));
     position: fixed;
     bottom: 0;
   }
@@ -750,16 +940,7 @@ const openDownloadPage = () => {
     }
   }
 
-  .nav-menu__dot {
-    position: absolute;
-    top: 4px;
-    right: 6px;
-    width: 8px;
-    height: 8px;
-    border-radius: 4px;
-    background: var(--color-alert-red, #fe2c55);
-  }
-
+  
   .nav-menu__divider {
     height: 9px;
     border-bottom: 1px solid var(--color-secondary-hover);
@@ -848,33 +1029,74 @@ const openDownloadPage = () => {
 }
 
 .footer-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  display: contents;
+}
+
+.footer-action-wrap {
+  position: relative;
 }
 
 .footer-action {
   width: 32px;
   height: 32px;
+  box-sizing: border-box;
   color: var(--color-text-t3);
   cursor: pointer;
   border-radius: 12px;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  margin: 0;
+  padding: 0;
   display: flex;
   position: relative;
-  transition: background-color 0.2s, color 0.2s;
 
   svg {
     width: 24px;
     height: 24px;
+    font-size: 24px;
     color: currentColor;
+    fill: currentColor;
   }
 
-  &:hover {
-    background: var(--color-fill-hover);
+  svg path {
+    fill: currentColor;
+    fill-opacity: 1;
+  }
+
+  &:hover,
+  &.ML_awFAF {
     color: var(--color-text-t0);
+    background: var(--color-fill-hover);
+    transition: background 0.2s ease-in;
+  }
+}
+
+.footer-action--feelgood {
+  margin-bottom: 8px;
+
+  .semi-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: inherit;
+  }
+
+  svg {
+    width: 1em;
+    height: 1em;
+    font-size: 24px;
+  }
+
+  &.redDot::before {
+    content: '';
+    height: 4px;
+    width: 4px;
+    background-color: var(--color-primary);
+    border-radius: 50%;
+    position: absolute;
+    top: 4px;
+    right: 4px;
   }
 }
 
@@ -907,6 +1129,32 @@ const openDownloadPage = () => {
       align-items: stretch;
       flex-direction: column;
       padding: 8px 0 0;
+    }
+
+    .footer-actions {
+      box-sizing: border-box;
+      width: 100%;
+      height: 60px;
+      flex: 0 0 60px;
+      gap: 8px;
+      padding: 14px 0 14px 24px;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+    }
+
+    .footer-actions--feelgood {
+      gap: 0;
+      padding-left: 12px;
+    }
+
+    .footer-action {
+      flex-direction: row;
+      padding: 4px;
+    }
+
+    .footer-action--feelgood {
+      margin-bottom: 0;
     }
 
     .sidebar__compliance {
@@ -997,11 +1245,7 @@ const openDownloadPage = () => {
       flex-shrink: 0;
     }
 
-    .nav-menu__dot {
-      top: 16px;
-      right: 16px;
-    }
-
+    
     .nav-menu__divider {
       height: 1px;
       border-bottom: 1px solid var(--color-line-l3);
@@ -1011,15 +1255,6 @@ const openDownloadPage = () => {
         display: block;
       }
     }
-  }
-
-  .footer-actions {
-    flex-direction: row;
-    padding: 14px 0 14px 12px;
-    gap: 0;
-    height: 60px;
-    width: 100%;
-    align-items: center;
   }
 }
 
