@@ -5,7 +5,7 @@
 /**
  * 过滤参数的接口。
  */
-type FilterParams = {
+export type FilterParams = {
   /**
    * 指定排序方式。
    * 0 - 综合排序
@@ -50,17 +50,23 @@ type FilterParams = {
   content_type?: '0' | '1' | '2'
 }
 
+export type SearchTab = 'general' | 'video' | 'user' | 'live'
+export type SearchLayout = 'single' | 'multi'
+
 export type searchParams = {
   keyword: string
   offset: number
   count: number
-  filter_selected?: FilterParams
+  /** 筛选条件（对象会在请求前序列化为 JSON 字符串） */
+  filter_selected?: FilterParams | string
   channel?: string
   search_channel?: string
   search_source?: string
   is_filter_search?: string
   need_filter_settings?: string
   query_correct_type?: string
+  list_type?: SearchLayout
+  search_id?: string
 }
 
 export type searchSuggestionsParams = {

@@ -19,7 +19,9 @@ import type { ILiveRecordRes } from './tyeps/request_response/liveRecordRes'
 import type { IrecommendFeedRes } from './tyeps/request_response/recommendFeed'
 import type { IRelatedVideoRes } from './tyeps/request_response/relatedVideoRes'
 import type {
+  SearchLiveResponse,
   SearchResponse,
+  SearchUserResponse,
   searchSuggestResponse
 } from './tyeps/request_response/searchResponse'
 import type { ISearchSugRes } from './tyeps/request_response/searchSugRes'
@@ -141,6 +143,30 @@ export default {
    */
   search: (params: searchParams): Promise<SearchResponse> => {
     return request.get(urls.search, {
+      params
+    })
+  },
+  /**
+   * @description 搜索 - 视频
+   */
+  searchVideo: (params: searchParams): Promise<SearchResponse> => {
+    return request.get(urls.search_video, {
+      params
+    })
+  },
+  /**
+   * @description 搜索 - 用户
+   */
+  searchUser: (params: searchParams): Promise<SearchUserResponse> => {
+    return request.get(urls.search_user, {
+      params
+    })
+  },
+  /**
+   * @description 搜索 - 直播
+   */
+  searchLive: (params: searchParams): Promise<SearchLiveResponse> => {
+    return request.get(urls.search_live, {
       params
     })
   },
@@ -1140,6 +1166,28 @@ export default {
    */
   getUserSettings: (): Promise<ICommonRes> => {
     return request.get(urls.user_settings)
+  },
+
+  /**
+   * @description 获取默认首页设置（landing_mode：1 推荐 / 2 精选 / 3 关注）
+   */
+  getUserLandingSettings: (): Promise<ICommonRes> => {
+    return request.get(urls.user_landing_settings)
+  },
+
+  /**
+   * @description 修改当前登录用户设置
+   * @param set_type 设置类型（landing_mode / ai_entry_closed / quit_select_tab 等）
+   * @param set_info 设置内容，例如 { landing_mode: 1 } 或 { ai_entry_closed: 1 }
+   */
+  setUserSettings: (
+    set_type: string,
+    set_info: Record<string, string | number>
+  ): Promise<ICommonRes> => {
+    return request.post(urls.set_user_settings, {
+      set_type,
+      set_info: JSON.stringify(set_info)
+    })
   },
 
   /**

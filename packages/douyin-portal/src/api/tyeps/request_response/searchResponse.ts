@@ -28,6 +28,14 @@ export type DataSearch = {
    * douyin_trending - 抖音热搜
    */
   card_unique_name?: string
+  /**
+   * @description 综合搜索中的作者聚合卡列表（type === 4）
+   */
+  user_list?: SearchUserItem[]
+  /**
+   * @description 综合搜索中的相关搜索词（type === 6）
+   */
+  related_word_list?: { related_word: string }[]
 }
 /**
  * @description 搜索结果响应
@@ -52,6 +60,8 @@ export type SearchResponse = {
    * @description url
    */
   path: string
+  log_pb?: { impr_id?: string }
+  extra?: { logid?: string; fatal_item_ids?: string[] }
 }
 
 export type searchSuggestResponse = {
@@ -63,6 +73,87 @@ export type searchSuggestResponse = {
    * @description 消息
    */
   msg: string
+}
+
+export type SearchUserInfo = {
+  uid?: string
+  sec_uid?: string
+  nickname?: string
+  unique_id?: string
+  short_id?: string
+  signature?: string
+  avatar_thumb?: { url_list?: string[] }
+  avatar_medium?: { url_list?: string[] }
+  follower_count?: number
+  follower_count_str?: string
+  total_favorited?: number
+  favoriting_count?: number
+  follow_status?: number
+  custom_verify?: string
+  enterprise_verify_reason?: string
+  is_verified?: boolean
+  account_cert_info?: string
+  room_id?: string
+}
+
+export type SearchBaikeItem = {
+  doc_title?: string
+  summary?: string
+  abstract?: string
+  head_image_thin?: string
+  head_image?: string
+  masterpiece?: string
+  doc_subtitle?: string
+}
+
+export type SearchUserItem = {
+  user_info: SearchUserInfo
+  items?: IAwemeInfo[]
+  baikes?: SearchBaikeItem[]
+  position?: { page_from?: string }
+  uniqid_position?: string
+}
+
+export type SearchUserResponse = {
+  status_code: number
+  user_list?: SearchUserItem[]
+  has_more?: boolean
+  cursor?: number
+  type?: number
+  log_pb?: { impr_id?: string }
+  extra?: { logid?: string }
+}
+
+export type SearchLiveItem = {
+  aweme_id?: string
+  title?: string
+  room_id?: string
+  rawdata?: string
+  author?: {
+    nickname?: string
+    sec_uid?: string
+    room_id?: string
+    room_id_str?: string
+    avatar_thumb?: { url_list?: string[] }
+    room_cover?: { url_list?: string[] }
+    follow_info?: { follower_count?: number; follower_count_str?: string }
+  }
+  stats?: {
+    total_user?: number
+    total_user_str?: string
+    user_count_str?: string
+  }
+  video_feed_tag?: string
+  room_view_stats?: { is_hidden?: boolean; user_count_str?: string }
+}
+
+export type SearchLiveResponse = {
+  status_code: number
+  data?: { type?: number; lives?: SearchLiveItem }[]
+  has_more?: boolean
+  cursor?: number
+  log_pb?: { impr_id?: string }
+  extra?: { logid?: string }
 }
 
 // 定义一个类型来表示额外信息的结构

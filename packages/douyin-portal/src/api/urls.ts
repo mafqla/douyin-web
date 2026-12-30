@@ -13,6 +13,10 @@ export default {
 
   // ----------------- 测试dy-url -----------------
   search: `/aweme/v1/web/general/search/single/`,
+  // 搜索 - 视频 / 用户 / 直播
+  search_video: `/aweme/v1/web/search/item/`,
+  search_user: `/aweme/v1/web/discover/search/`,
+  search_live: `/aweme/v1/web/live/search/`,
   //search: `/aweme/v1/web/general/search/stream/`,
   suggest_words: `/aweme/v1/web/api/suggest_words/`,
   //首页视频流,
@@ -51,6 +55,10 @@ export default {
   social_count: `/aweme/v1/web/social/count/`,
   // 当前用户设置
   user_settings: `/aweme/v1/web/user/settings/`,
+  // 默认首页 / 登录态设置（返回 set_info，含 landing_mode）
+  user_landing_settings: `/aweme/v1/web/get/user/settings/`,
+  // 修改用户设置（默认首页 landing_mode、AI 入口 ai_entry_closed 等）
+  set_user_settings: `/aweme/v1/web/set/user/settings`,
   // 创作者面板入口 / 权限信息
   user_dashboard: `/aweme/v1/web/user/dashboard/`,
   //关注分类计数

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Word } from '@/api/tyeps/request_response/searchResponse'
-import { ref } from 'vue'
 import { escapeHtml, escapeRegExp } from '@/utils/html'
 
 const props = defineProps({
@@ -14,44 +13,27 @@ const props = defineProps({
   }
 })
 
-const word = ref(props.searchData)
+const emit = defineEmits<{
+  (e: 'search', word: string): void
+}>()
+
+const handleSelect = (item: Word) => {
+  if (item.word) emit('search', item.word)
+}
+
+// 按完整关键词高亮（避免把关键词拆成单字匹配），文本做 HTML 转义
 const highlightText = (text: string, query: string): string => {
   if (!query) return escapeHtml(text)
-  const regexQuery = new RegExp(`[${escapeRegExp(query)}]+`, 'gi')
-  const matches: string[] = []
-
-  // 将每个连续匹配的字符串存储到数组中
-  text.replace(regexQuery, (match) => {
-    matches.push(match)
-    return match
-  })
-
-  // 处理过滤后的文本（文本已转义，仅保留我们生成的 span 标签）
-  const filteredText: string[] = []
-  let currentIndex = 0
-
-  matches.forEach((match) => {
-    const index = text.indexOf(match, currentIndex)
-    if (index > currentIndex) {
-      filteredText.push(
-        `<span class="default-margin">${escapeHtml(
-          text.substring(currentIndex, index)
-        )}</span>`
-      )
-    }
-    filteredText.push(`<span class="highlight-text">${escapeHtml(match)}</span>`)
-    currentIndex = index + match.length
-  })
-
-  if (currentIndex < text.length) {
-    filteredText.push(
-      `<span class="default-margin">${escapeHtml(
-        text.substring(currentIndex)
-      )}</span>`
+  const parts = text.split(new RegExp(`(${escapeRegExp(query)})`, 'gi'))
+  return parts
+    .map((part, index) =>
+      index % 2 === 1
+        ? `<span class="highlight-text">${escapeHtml(part)}</span>`
+        : part
+          ? `<span class="default-margin">${escapeHtml(part)}</span>`
+          : ''
     )
-  }
-
-  return filteredText.join('')
+    .join('')
 }
 </script>
 
@@ -59,7 +41,12 @@ const highlightText = (text: string, query: string): string => {
   <div class="sidebar-content">
     <div class="sidebar-title">相关搜索</div>
     <ul class="sidebar-list">
-      <li class="sidebar-item" v-for="item in word" :key="item.id">
+      <li
+        class="sidebar-item"
+        v-for="(item, index) in props.searchData"
+        :key="item.id || `${item.word}-${index}`"
+        @click="handleSelect(item)"
+      >
         <svg-icon icon="sider-search" class="sidebar-item-icon" />
         <span v-html="highlightText(item.word, query)"></span>
       </li>
