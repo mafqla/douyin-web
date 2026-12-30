@@ -9,6 +9,7 @@ import { formatMillisecondsToTime } from '@/utils/date-format'
 import { getAwemeLink } from '@/utils/aweme-link'
 import { useSidebarStore } from '@/stores/sidebar'
 import RelatedVideoItem from './related-video-item.vue'
+import type { IMixInfo } from '@/api/tyeps/common/mix'
 
 interface Props {
   author: IAuthor
@@ -40,6 +41,134 @@ watch(
     // 将当前视频和相关推荐合并后同步到 store
     const fullList = currentAweme ? [currentAweme, ...newList] : newList
     sidebarStore.setRelatedVideoList(fullList)
+  },
+  { immediate: true }
+)
+
+// 当前视频所属合集（视频详情页右侧展示合集列表，点击切换集数）
+const mixVideos = ref<IAwemeInfo[]>([])
+const mixDetail = ref<any>(null)
+const mixListRef = ref<HTMLElement | null>(null)
+// 作者拥有的合集列表（作者头部合集卡片）
+const authorMixList = ref<IMixInfo[]>([])
+const selectedMixId = ref('')
+let mixRequestSeq = 0
+
+const displayMixName = computed(() => {
+  return (
+    mixDetail.value?.mix_name ||
+    displayAuthorMixList.value.find((item) => item.mix_id === selectedMixId.value)
+      ?.mix_name ||
+    props.currentAweme?.mix_info?.mix_name ||
+    ''
+  )
+})
+
+// 展示用作者合集：接口未返回当前作品的合集时（如短剧类合集）兜底展示当前合集
+const displayAuthorMixList = computed(() => {
+  const list = [...authorMixList.value]
+  const currentMix = props.currentAweme?.mix_info
+  if (
+    currentMix?.mix_id &&
+    !list.some((item) => item.mix_id === currentMix.mix_id)
+  ) {
+    list.unshift({
+      mix_id: currentMix.mix_id,
+      mix_name: currentMix.mix_name
+    } as IMixInfo)
+  }
+  return list
+})
+
+const getAuthorMixList = async (secUid?: string) => {
+  if (!secUid) {
+    authorMixList.value = []
+    return
+  }
+  try {
+    const res = await apis.getUserMix(secUid, 12, '0', 1)
+    authorMixList.value = res?.mix_infos || []
+  } catch (error) {
+    authorMixList.value = []
+  }
+}
+
+watch(
+  () => props.author?.sec_uid,
+  (secUid) => {
+    getAuthorMixList(secUid)
+  },
+  { immediate: true }
+)
+
+// 将当前播放的合集项滚动到可视区域（仅在右侧可见栏中生效）
+const scrollToCurrentMixItem = () => {
+  const ul = mixListRef.value
+  if (!ul) return
+  const item = ul.querySelector('.list-item.is-playing') as HTMLElement | null
+  if (!item) return
+  const rect = item.getBoundingClientRect()
+  if (rect.width === 0 && rect.height === 0) return
+  const viewportHeight =
+    window.innerHeight || document.documentElement.clientHeight
+  if (rect.top < 80 || rect.bottom > viewportHeight - 16) {
+    item.scrollIntoView({ block: 'nearest' })
+  }
+}
+
+const loadMixInfo = async (mixId?: string, locateCurrent = false) => {
+  const seq = ++mixRequestSeq
+  if (!mixId) {
+    mixVideos.value = []
+    mixDetail.value = null
+    return
+  }
+  try {
+    const count = 20
+    let cursor = 0
+    if (locateCurrent) {
+      const episode =
+        props.currentAweme?.mix_info?.statis?.current_episode || 0
+      // 当前集较靠后时加载包含当前集的一页，并让当前集尽量靠近可见区域顶部
+      if (episode > count) {
+        cursor = Math.max(0, episode - 1 - 4)
+      }
+    }
+    const [detailRes, videosRes] = await Promise.all([
+      apis.getMixDetail(mixId),
+      apis.getUserMixDetail({ mix_id: mixId, cursor, count })
+    ])
+    if (seq !== mixRequestSeq) return
+    mixDetail.value =
+      detailRes?.mix_info ||
+      (props.currentAweme?.mix_info?.mix_id === mixId
+        ? props.currentAweme?.mix_info
+        : authorMixList.value.find((item) => item.mix_id === mixId))
+    mixVideos.value = videosRes?.aweme_list || []
+    if (locateCurrent) {
+      await nextTick()
+      scrollToCurrentMixItem()
+    }
+  } catch (error) {
+    if (seq === mixRequestSeq) {
+      console.warn('获取详情页合集失败:', error)
+    }
+  }
+}
+
+// 点击作者头部合集卡片：切换到对应合集，当前视频所属合集则定位到当前集
+const handleAuthorMixClick = (mix: IMixInfo) => {
+  const isCurrentMix = mix.mix_id === props.currentAweme?.mix_info?.mix_id
+  selectedMixId.value = mix.mix_id
+  loadMixInfo(mix.mix_id, isCurrentMix)
+}
+
+// 当前视频或其所属合集变化时，重新加载并定位到当前播放的集数
+watch(
+  () => [props.currentAweme?.mix_info?.mix_id, props.awemeId] as const,
+  ([mixId]) => {
+    selectedMixId.value = mixId || ''
+    loadMixInfo(mixId || undefined, true)
   },
   { immediate: true }
 )
@@ -153,7 +282,63 @@ const handleLoadMoreClick = () => {
         </button>
       </div>
     </div>
+    <!-- 作者拥有的合集卡片：有合集时才显示，点击切换到对应合集 -->
+    <div v-if="displayAuthorMixList.length > 0" class="user-mix-list">
+      <button
+        v-for="mix in displayAuthorMixList"
+        :key="mix.mix_id"
+        type="button"
+        class="user-mix-item"
+        :class="{ active: selectedMixId === mix.mix_id }"
+        :title="mix.mix_name"
+        @click="handleAuthorMixClick(mix)"
+      >
+        <svg
+          class="mix-icon"
+          width="16"
+          height="16"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+        >
+          <path
+            d="M3.424 7.743a1.061 1.061 0 0 1 0-1.864l5.434-3.08c.705-.399 1.58-.399 2.284 0l5.434 3.08a1.061 1.061 0 0 1 0 1.864l-5.434 3.08c-.704.399-1.58.399-2.284 0l-5.434-3.08z"
+          />
+          <path
+            d="M2.604 9.69a.767.767 0 0 1 1.027-.255l5.607 3.178c.47.266 1.054.266 1.524 0l5.607-3.178a.767.767 0 0 1 1.027.255.706.706 0 0 1-.265.987l-5.608 3.178a3.104 3.104 0 0 1-3.046 0l-5.608-3.178a.706.706 0 0 1-.265-.987z"
+          />
+          <path
+            d="M3.63 12.68a.767.767 0 0 0-1.026.255.706.706 0 0 0 .265.987L8.477 17.1c.94.533 2.106.533 3.046 0l5.608-3.178a.706.706 0 0 0 .265-.987.767.767 0 0 0-1.027-.255l-5.607 3.178a1.552 1.552 0 0 1-1.524 0L3.631 12.68z"
+          />
+        </svg>
+        <span class="mix-name">{{ mix.mix_name }}</span>
+      </button>
+    </div>
     <div class="line"></div>
+    <!-- 合集：与抖音视频详情页一致，右侧展示合集标题与分集列表 -->
+    <div v-if="mixVideos.length > 0" class="aweme-relate mix-relate">
+      <div class="title-container">
+        <h2 class="h2-title">{{ displayMixName }}</h2>
+      </div>
+      <ul ref="mixListRef">
+        <related-video-item
+          v-for="item in mixVideos"
+          :key="item.aweme_id"
+          :videoTitle="
+            item.mix_info?.statis?.current_episode
+              ? `第${item.mix_info.statis.current_episode}集：${item.desc}`
+              : item.desc
+          "
+          :videoLink="getAwemeLink(item)"
+          :thumbnailSrc="item.video?.cover?.url_list?.[0]"
+          :videoDuration="formatMillisecondsToTime(item.video?.duration || 0)"
+          :likeCount="useCount(item.statistics?.digg_count || 0)"
+          :userName="item.author?.nickname"
+          :sec_uid="item.author?.sec_uid"
+          :isPlaying="item.aweme_id === props.awemeId"
+        />
+      </ul>
+    </div>
     <div class="aweme-relate">
       <div class="title-container">
         <h2 class="h2-title">推荐视频</h2>
@@ -310,8 +495,70 @@ const handleLoadMoreClick = () => {
   position: relative;
 }
 
+.user-mix-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  .user-mix-item {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 30px;
+    padding: 0 12px 0 9px;
+    border: none;
+    border-radius: 8px;
+    background: var(--color-bg-b3);
+    color: var(--color-text-t1);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 30px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    &:hover {
+      background: var(--color-fill-hover);
+    }
+
+    &.active {
+      background: var(--color-fill-hover);
+    }
+
+    .mix-icon {
+      flex-shrink: 0;
+    }
+
+    .mix-name {
+      display: block;
+      max-width: 112px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+}
+
 .aweme-relate {
   margin-top: 36px;
+
+  &.mix-relate {
+    margin-top: 24px;
+
+    .h2-title {
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 22px;
+    }
+  }
 
   .title-container {
     justify-content: center;

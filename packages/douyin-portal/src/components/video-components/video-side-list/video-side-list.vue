@@ -4,17 +4,11 @@ import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import type { IUser } from '@/api/tyeps/common/user'
 import { useCount, useGridScrollToItem } from '@/hooks'
 import { vInfiniteScroll } from '@vueuse/components'
-import {
-  onMounted,
-  onUnmounted,
-  ref,
-  watch,
-  computed,
-  reactive,
-  nextTick
-} from 'vue'
+import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import SideItem from './side-item.vue'
 import { useSidebarStore } from '@/stores/sidebar'
+import { Toast } from '@/components/ui/toast'
+import type { IMixInfo } from '@/api/tyeps/common/mix'
 
 const sidebarStore = useSidebarStore()
 
@@ -289,6 +283,32 @@ const handleScroll = (event: Event) => {
   }
 }
 
+// 当前作品
+const currentWork = computed(() =>
+  postList.value.find((item) => item.aweme_id === props.aweme_id)
+)
+
+// 当前作者的合集列表（按作者 sec_uid 隔离，避免其它侧栏请求覆盖）
+const authorMixList = computed(() =>
+  sidebarStore.getUserMixList(props.user_sec_id)
+)
+
+// 展示用合集卡片：作者合集接口未返回当前作品的合集时（如短剧类合集）兜底展示当前合集
+const displayMixList = computed(() => {
+  const list = [...authorMixList.value]
+  const currentMix = currentWork.value?.mix_info
+  if (
+    currentMix?.mix_id &&
+    !list.some((item) => item.mix_id === currentMix.mix_id)
+  ) {
+    list.unshift({
+      mix_id: currentMix.mix_id,
+      mix_name: currentMix.mix_name
+    } as IMixInfo)
+  }
+  return list
+})
+
 // 获取合集列表
 const getMixList = async (
   sec_user_id: string,
@@ -298,66 +318,99 @@ const getMixList = async (
   try {
     const res = await apis.getUserMix(sec_user_id, count, cursor, 1)
     if (res?.mix_infos && res.mix_infos.length > 0) {
-      sidebarStore.setUserMixList(res.mix_infos)
+      sidebarStore.setUserMixList(sec_user_id, res.mix_infos)
     } else {
-      sidebarStore.clearUserMixList()
+      sidebarStore.clearUserMixList(sec_user_id)
     }
   } catch (error) {
-    sidebarStore.clearUserMixList()
+    sidebarStore.clearUserMixList(sec_user_id)
   }
 }
 
-const observer = ref<IntersectionObserver | null>(null)
-const target = ref(null)
+// 点击作者头部合集卡片：加载合集详情并切换到侧栏合集 tab
+const handleMixClick = async (mix: IMixInfo) => {
+  if (sidebarStore.isLoadingMix) return
+  const currentWorkItem = currentWork.value
+  const locateEpisode =
+    currentWorkItem?.mix_info?.mix_id === mix.mix_id
+      ? currentWorkItem?.mix_info?.statis?.current_episode
+      : undefined
+  const ok = await sidebarStore.openMixById(
+    mix.mix_id,
+    false,
+    locateEpisode
+  )
+  if (!ok) {
+    Toast.error('合集加载失败，请稍后重试')
+  }
+}
 
 onMounted(() => {
-  // 初始化加载
+  // 初始化为当前作品定位列表
   initLoad()
-
-  // 创建一个观察者对象并传入回调函数
-  observer.value = new IntersectionObserver((entries) => {
-    if (entries[0].isIntersecting) {
-      getUserInfo(props.user_sec_id)
-      getMixList(props.user_sec_id, 12, '0')
-      if (observer.value && target.value) {
-        observer.value.unobserve(target.value)
-      }
-    }
-  })
-
-  if (target.value) {
-    observer.value.observe(target.value)
-  }
-})
-
-onUnmounted(() => {
-  if (observer.value) {
-    if (target.value) observer.value.unobserve(target.value)
-    observer.value.disconnect()
-    observer.value = null
-  }
+  // 作者信息与合集列表：不等切换 tab 就加载，侧栏才能及时显示合集入口
+  getUserInfo(props.user_sec_id)
+  getMixList(props.user_sec_id, 12, '0')
 })
 </script>
 <template>
-  <div class="video-side-list" ref="target">
+  <div class="video-side-list">
     <div class="side-list-header">
-      <div class="side-list-header-info">
-        <a :href="`/user/${props.user_sec_id}`" target="_blank">
-          <div class="info-author">
-            <span>@</span>
-            <span>{{ props.username }}</span>
-            <svg-icon icon="side-list-right" class="icon" />
-          </div>
-          <div class="info-number">
-            {{ useCount(userInfo?.follower_count ?? 0) }}粉丝
-            <span></span>
-            {{ useCount(userInfo?.total_favorited ?? 0) }}获赞
-          </div>
-        </a>
+      <div class="side-list-header-row">
+        <div class="side-list-header-info">
+          <a :href="`/user/${props.user_sec_id}`" target="_blank">
+            <div class="info-author">
+              <span>@</span>
+              <span>{{ props.username }}</span>
+              <svg-icon icon="side-list-right" class="icon" />
+            </div>
+            <div class="info-number">
+              {{ useCount(userInfo?.follower_count ?? 0) }}粉丝
+              <span></span>
+              {{ useCount(userInfo?.total_favorited ?? 0) }}获赞
+            </div>
+          </a>
+        </div>
+        <div class="side-list-header-btn">
+          <button class="btn" :class="{ followed: isFollow }">
+            {{ isFollow ? '已关注' : '关注' }}
+          </button>
+        </div>
       </div>
-      <div class="side-list-header-btn">
-        <button class="btn" :class="{ followed: isFollow }">
-          {{ isFollow ? '已关注' : '关注' }}
+      <!-- 作者合集卡片：有合集时才展示，点击进入对应合集 -->
+      <div
+        v-if="displayMixList.length > 0"
+        class="side-list-mix-list"
+      >
+        <button
+          v-for="mix in displayMixList"
+          :key="mix.mix_id"
+          type="button"
+          class="side-list-mix-item"
+          :title="mix.mix_name"
+          @click.stop="handleMixClick(mix)"
+        >
+          <svg
+            class="mix-icon"
+            width="16"
+            height="16"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 20 20"
+          >
+            <g fill="#fff">
+              <path
+                d="M3.424 7.743a1.061 1.061 0 0 1 0-1.864l5.434-3.08c.705-.399 1.58-.399 2.284 0l5.434 3.08a1.061 1.061 0 0 1 0 1.864l-5.434 3.08c-.704.399-1.58.399-2.284 0l-5.434-3.08z"
+              />
+              <path
+                d="M2.604 9.69a.767.767 0 0 1 1.027-.255l5.607 3.178c.47.266 1.054.266 1.524 0l5.607-3.178a.767.767 0 0 1 1.027.255.706.706 0 0 1-.265.987l-5.608 3.178a3.104 3.104 0 0 1-3.046 0l-5.608-3.178a.706.706 0 0 1-.265-.987z"
+              />
+              <path
+                d="M3.63 12.68a.767.767 0 0 0-1.026.255.706.706 0 0 0 .265.987L8.477 17.1c.94.533 2.106.533 3.046 0l5.608-3.178a.706.706 0 0 0 .265-.987.767.767 0 0 0-1.027-.255l-5.607 3.178a1.552 1.552 0 0 1-1.524 0L3.631 12.68z"
+              />
+            </g>
+          </svg>
+          <span class="mix-name">{{ mix.mix_name }}</span>
         </button>
       </div>
     </div>
@@ -400,10 +453,63 @@ onUnmounted(() => {
   .side-list-header {
     -webkit-app-region: no-drag;
     display: flex;
-    justify-content: space-between;
+    flex-direction: column;
     border-bottom: 1px solid hsla(0, 0%, 100%, 0.06);
-    height: 70px;
+    padding-bottom: 12px;
     margin-bottom: 4px;
+
+    .side-list-header-row {
+      display: flex;
+      justify-content: space-between;
+      height: 70px;
+    }
+
+    .side-list-mix-list {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+
+      &::-webkit-scrollbar {
+        display: none;
+      }
+
+      .side-list-mix-item {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 12px 0 9px;
+        border: none;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.12);
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 30px;
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+
+        &:hover {
+          background: rgba(255, 255, 255, 0.2);
+        }
+
+        .mix-icon {
+          flex-shrink: 0;
+        }
+
+        .mix-name {
+          display: block;
+          max-width: 112px;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
 
     .side-list-header-info {
       display: flex;

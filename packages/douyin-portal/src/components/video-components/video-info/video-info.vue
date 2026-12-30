@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import type { ISegment, ICooperationInfo, IRiskInfo } from '@/api/tyeps/common/aweme'
+import type { IMixInfo } from '@/api/tyeps/common/mix'
 import formatTime from '@/utils/date-format'
 import { VerifyBadge } from '@/components/common'
 import CoCreators from './co-creators.vue'
@@ -16,7 +17,30 @@ const props = defineProps<{
   isLivePhoto?: boolean
   author?: any // 当前作者信息
   riskInfos?: IRiskInfo // 作者声明/风险提示
+  // 当前作品所属合集
+  mixInfo?: IMixInfo | null
 }>()
+
+const emit = defineEmits<{
+  (e: 'openMix', mixId: string): void
+}>()
+
+// 合集标签右侧的更新状态（与抖音网页版一致：已是最新集 / 更新至第N集）
+const mixEpisodeText = computed(() => {
+  const statis = props.mixInfo?.statis
+  if (!statis) return ''
+  const updated = statis.updated_to_episode || 0
+  const current = statis.current_episode || 0
+  if (updated <= 0) return ''
+  if (current >= updated) return '已是最新集'
+  return `更新至第${updated}集`
+})
+
+const handleOpenMix = () => {
+  const mixId = props.mixInfo?.mix_id
+  if (!mixId) return
+  emit('openMix', mixId)
+}
 
 const videoInfoRef = ref<HTMLElement | null>(null)
 const maxWidth = ref('485px')
@@ -124,6 +148,65 @@ onUnmounted(() => {
         />
         <div class="declaration-text">{{ props.riskInfos.content }}</div>
       </div>
+    </div>
+    <!-- 合集标签：点击打开右侧合集列表 -->
+    <div
+      v-if="props.mixInfo?.mix_id"
+      class="video-mix-chip"
+      role="button"
+      tabindex="0"
+      @click.stop="handleOpenMix"
+      @keydown.enter.stop="handleOpenMix"
+    >
+      <svg
+        class="mix-chip-icon"
+        width="16"
+        height="16"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 20 20"
+      >
+        <g filter="url(#video-mix-chip-shadow)" fill="#fff">
+          <path
+            d="M3.424 7.743a1.061 1.061 0 0 1 0-1.864l5.434-3.08c.705-.399 1.58-.399 2.284 0l5.434 3.08a1.061 1.061 0 0 1 0 1.864l-5.434 3.08c-.704.399-1.58.399-2.284 0l-5.434-3.08z"
+          />
+          <path
+            d="M2.604 9.69a.767.767 0 0 1 1.027-.255l5.607 3.178c.47.266 1.054.266 1.524 0l5.607-3.178a.767.767 0 0 1 1.027.255.706.706 0 0 1-.265.987l-5.608 3.178a3.104 3.104 0 0 1-3.046 0l-5.608-3.178a.706.706 0 0 1-.265-.987z"
+          />
+          <path
+            d="M3.63 12.68a.767.767 0 0 0-1.026.255.706.706 0 0 0 .265.987L8.477 17.1c.94.533 2.106.533 3.046 0l5.608-3.178a.706.706 0 0 0 .265-.987.767.767 0 0 0-1.027-.255l-5.607 3.178a1.552 1.552 0 0 1-1.524 0L3.631 12.68z"
+          />
+        </g>
+        <defs>
+          <filter
+            id="video-mix-chip-shadow"
+            x="1.875"
+            y="1.875"
+            width="17.5"
+            height="17.5"
+            filterUnits="userSpaceOnUse"
+            color-interpolation-filters="sRGB"
+          >
+            <feFlood flood-opacity="0" result="BackgroundImageFix" />
+            <feColorMatrix
+              in="SourceAlpha"
+              values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0"
+              result="hardAlpha"
+            />
+            <feOffset dx=".625" dy=".625" />
+            <feGaussianBlur stdDeviation=".625" />
+            <feComposite in2="hardAlpha" operator="out" />
+            <feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.7 0" />
+            <feBlend in2="BackgroundImageFix" result="effect1_dropShadow" />
+            <feBlend in="SourceGraphic" in2="effect1_dropShadow" result="shape" />
+          </filter>
+        </defs>
+      </svg>
+      <span class="mix-chip-name">合集：{{ props.mixInfo.mix_name }}</span>
+      <template v-if="mixEpisodeText">
+        <span class="mix-chip-divider"></span>
+        <span class="mix-chip-episode">{{ mixEpisodeText }}</span>
+      </template>
     </div>
   </div>
 </template>
@@ -290,6 +373,55 @@ onUnmounted(() => {
       font-weight: 400;
       line-height: 22px;
     }
+  }
+}
+
+// 合集标签（对齐抖音网页版 modal 左下角 chip：背景 rgba(255,255,255,0.12)、圆角 10px、高 36px）
+.video-mix-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 2px 14px 2px 8px;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  cursor: pointer;
+  pointer-events: all;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .mix-chip-icon {
+    flex-shrink: 0;
+  }
+
+  .mix-chip-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .mix-chip-divider {
+    flex-shrink: 0;
+    width: 1px;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  .mix-chip-episode {
+    flex-shrink: 0;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 12px;
+    line-height: 20px;
   }
 }
 </style>

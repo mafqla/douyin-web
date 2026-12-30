@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
+import apis from '@/api/apis'
 import type { ICollectsItem } from '@/api/tyeps/request_response/userCollectsListRes'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import type { IMixDetailInfo } from '@/api/tyeps/request_response/mixDetailRes'
@@ -24,8 +25,13 @@ export const useSidebarStore = defineStore('sidebar', () => {
   // 当前播放的合集信息（用于显示合集 tab）
   const currentMix = ref<IMixDetailInfo | null>(null)
 
-  // 用户合集列表（用于判断是否显示合集 tab）
-  const userMixList = shallowRef<IMixInfo[]>([])
+  // 作者合集列表（按 sec_uid 隔离，避免多个 SwiperPlayer 侧栏并发请求互相覆盖）
+  const userMixMap = ref<Record<string, IMixInfo[]>>({})
+
+  // 是否正在加载合集详情
+  const isLoadingMix = ref(false)
+  // 正在加载的合集 id，用于防止重复点击
+  const loadingMixId = ref<string | null>(null)
 
   // 当前活动的 tab
   const activeTab = ref<SidebarTabType>('comment')
@@ -106,20 +112,90 @@ export const useSidebarStore = defineStore('sidebar', () => {
   // 清除合集信息
   const clearMix = () => {
     currentMix.value = null
+    collectionVideoList.value = []
   }
 
-  // 设置用户合集列表
-  const setUserMixList = (list: IMixInfo[]) => {
-    userMixList.value = list
+  /**
+   * 加载指定合集详情与作品列表，并切换到合集 tab。
+   * 作者头部合集卡片、侧栏合集 tab、视频左下角合集标签共用。
+   * @param locateEpisode 当前播放视频在该合集内的集数（1 开始），传入后会加载当前集所在分页
+   */
+  const openMixById = async (
+    mixId: string,
+    force = false,
+    locateEpisode?: number
+  ): Promise<boolean> => {
+    if (!mixId) return false
+    if (isLoadingMix.value && loadingMixId.value === mixId) return false
+    const locate = locateEpisode && locateEpisode > 0 ? locateEpisode : 0
+    // 已经是同一个合集且列表已就绪（且包含当前集）时只切换 tab，不重复请求
+    if (
+      !force &&
+      currentMix.value?.mix_id === mixId &&
+      collectionVideoList.value.length > 0
+    ) {
+      const hasLocate =
+        !locate ||
+        collectionVideoList.value.some(
+          (item) =>
+            item.mix_info?.statis?.current_episode === locate
+        )
+      if (hasLocate) {
+        activeTab.value = 'collection'
+        return true
+      }
+    }
+    isLoadingMix.value = true
+    loadingMixId.value = mixId
+    try {
+      const count = 20
+      // cursor 是集数偏移量；按 20 集一页对齐到当前集所在分页
+      const cursor = locate > count ? Math.floor((locate - 1) / count) * count : 0
+      const [detailRes, videosRes] = await Promise.all([
+        apis.getMixDetail(mixId),
+        apis.getUserMixDetail({ mix_id: mixId, cursor, count })
+      ])
+      const mixInfo = detailRes?.mix_info
+      const awemeList = videosRes?.aweme_list || []
+      if (!mixInfo || awemeList.length === 0) return false
+      currentMix.value = mixInfo
+      collectionVideoList.value = awemeList
+      activeTab.value = 'collection'
+      return true
+    } catch (error) {
+      console.warn('openMixById error:', error)
+      return false
+    } finally {
+      isLoadingMix.value = false
+      loadingMixId.value = null
+    }
   }
 
-  // 清除用户合集列表
-  const clearUserMixList = () => {
-    userMixList.value = []
+  // 设置某个作者的合集列表
+  const setUserMixList = (secUid: string, list: IMixInfo[]) => {
+    if (!secUid) return
+    userMixMap.value = {
+      ...userMixMap.value,
+      [secUid]: list
+    }
   }
 
-  // 是否有用户合集
-  const hasUserMix = computed(() => userMixList.value.length > 0)
+  // 清除某个作者（不传则全部）的合集列表
+  const clearUserMixList = (secUid?: string) => {
+    if (!secUid) {
+      userMixMap.value = {}
+      return
+    }
+    const next = { ...userMixMap.value }
+    delete next[secUid]
+    userMixMap.value = next
+  }
+
+  // 获取某个作者的合集列表
+  const getUserMixList = (secUid?: string) => {
+    if (!secUid) return []
+    return userMixMap.value[secUid] || []
+  }
 
   // 设置活动 tab
   const setActiveTab = (tab: SidebarTabType) => {
@@ -202,8 +278,11 @@ export const useSidebarStore = defineStore('sidebar', () => {
   return {
     currentFolder,
     currentMix,
-    userMixList,
-    hasUserMix,
+    userMixMap,
+    getUserMixList,
+    isLoadingMix,
+    loadingMixId,
+    openMixById,
     activeTab,
     folderVideoList,
     worksVideoList,

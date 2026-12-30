@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRefs, watch } from 'vue'
+import { computed, reactive, ref, toRefs, watch } from 'vue'
 import { v4 as uuidv4 } from 'uuid'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 
@@ -16,6 +16,8 @@ import { useSidebarStore } from '@/stores/sidebar'
 import BasePlayer from './base-player.vue'
 import ImageGalleryPlayer from './ImageGalleryPlyer.vue'
 import { prepareMiniRootForReplacement } from './plugin/miniWin/miniWin'
+import { Toast } from '@/components/ui/toast'
+import VideoContextMenu from '@/components/video-components/video-context-menu/video-context-menu.vue'
 
 const currentVideoStore = useCurrentVideoStore()
 const sidebarStore = useSidebarStore()
@@ -150,6 +152,51 @@ const toggleComments = (id: any) => {
   }
 }
 
+// 点击视频左下角合集标签：打开侧栏并加载对应合集列表
+const openCollectionFromChip = async (mixId: string) => {
+  if (!mixId) return
+  control.isShowSidebar = true
+  control.isShowComment = false
+  const ok = await sidebarStore.openMixById(
+    mixId,
+    false,
+    props.awemeInfo?.mix_info?.statis?.current_episode
+  )
+  if (!ok) {
+    Toast.error('合集加载失败，请稍后重试')
+  }
+}
+
+// 视频内鼠标右键菜单
+const contextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0
+})
+
+const handleVideoContextMenu = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  // 只在视频播放区域内响应右键，侧边栏不弹出视频右键菜单
+  if (!target || !target.closest('.slide-video')) return
+  if (target.closest('.video-sidebar')) return
+  event.preventDefault()
+  event.stopPropagation()
+  contextMenu.x = event.clientX
+  contextMenu.y = event.clientY
+  contextMenu.visible = true
+}
+
+const closeContextMenu = () => {
+  contextMenu.visible = false
+}
+
+watch(
+  () => props.awemeInfo?.aweme_id,
+  () => {
+    closeContextMenu()
+  }
+)
+
 //打开相关内容
 const openRelated = () => {
   control.isShowRelated = true
@@ -175,7 +222,7 @@ const thumbnail = computed(() => {
 </script>
 
 <template>
-  <div class="swiper-player">
+  <div class="swiper-player" @contextmenu="handleVideoContextMenu">
     <div
       class="videos-container"
       :style="{ width: currentWidth }"
@@ -215,6 +262,8 @@ const thumbnail = computed(() => {
             :is-image-text="props.awemeInfo.aweme_type === 68"
             :is-live-photo="props.awemeInfo.is_live_photo === 1"
             :risk-infos="props.awemeInfo.risk_infos"
+            :mix-info="props.awemeInfo.mix_info"
+            @open-mix="openCollectionFromChip"
           />
           <video-action
             v-if="!playerSettings.isImmersive"
@@ -259,6 +308,8 @@ const thumbnail = computed(() => {
             :is-image-text="props.awemeInfo.aweme_type === 68"
             :is-live-photo="props.awemeInfo.is_live_photo === 1"
             :risk-infos="props.awemeInfo.risk_infos"
+            :mix-info="props.awemeInfo.mix_info"
+            @open-mix="openCollectionFromChip"
           />
           <video-action
             v-if="!playerSettings.isImmersive"
@@ -305,6 +356,15 @@ const thumbnail = computed(() => {
         :alt="props.awemeInfo.desc"
       />
     </div>
+    <!-- 视频内右键菜单 -->
+    <VideoContextMenu
+      :aweme-info="props.awemeInfo"
+      :visible="contextMenu.visible"
+      :x="contextMenu.x"
+      :y="contextMenu.y"
+      @close="closeContextMenu"
+      @comments="toggleComments(props.awemeInfo.aweme_id)"
+    />
   </div>
 </template>
 

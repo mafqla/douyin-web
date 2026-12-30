@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from 'vue'
+import { Loading } from '@/components/common'
+import { Toast } from '@/components/ui/toast'
 import VideoSideList from '../video-side-list/video-side-list.vue'
 import VideoComment from '../video-comment/video-comment.vue'
 import SidebarRelatedVideo from './sidebar-related-video.vue'
@@ -12,7 +14,50 @@ const sidebarStore = useSidebarStore()
 
 const activeName = ref<SidebarTabType>('comment')
 
-const handleClick = (tab: SidebarTabType) => {
+const handleClick = async (tab: SidebarTabType) => {
+  if (tab === 'collection') {
+    if (sidebarStore.isLoadingMix) return
+    const videoMixId = props.currentAweme?.mix_info?.mix_id
+    const currentEpisode =
+      props.currentAweme?.mix_info?.statis?.current_episode
+    // 当前作品属于合集时，打开并定位到当前播放的集数
+    if (videoMixId) {
+      const ok = await sidebarStore.openMixById(
+        videoMixId,
+        false,
+        currentEpisode
+      )
+      if (ok) {
+        activeName.value = 'collection'
+        sidebarStore.setActiveTab('collection')
+        return
+      }
+      Toast.error('合集加载失败，请稍后重试')
+      activeName.value = 'works'
+      sidebarStore.setActiveTab('works')
+      return
+    }
+    // 当前作品不属于合集时，默认展示作者自己的合集
+    const authorMixIds = new Set(authorMixList.value.map((item) => item.mix_id))
+    const hasAuthorMixLoaded =
+      sidebarStore.currentMix &&
+      authorMixIds.has(sidebarStore.currentMix.mix_id)
+    if (!hasAuthorMixLoaded) {
+      const firstMix = authorMixList.value[0]
+      if (firstMix) {
+        const ok = await sidebarStore.openMixById(firstMix.mix_id)
+        if (ok) {
+          activeName.value = 'collection'
+          sidebarStore.setActiveTab('collection')
+          return
+        }
+        Toast.error('合集加载失败，请稍后重试')
+        activeName.value = 'works'
+        sidebarStore.setActiveTab('works')
+        return
+      }
+    }
+  }
   activeName.value = tab
   // 同步到 store
   sidebarStore.setActiveTab(tab)
@@ -33,6 +78,62 @@ const folder = computed(() => sidebarStore.currentFolder)
 
 // 从 store 获取合集信息
 const mix = computed(() => sidebarStore.currentMix)
+
+// 当前作者的合集列表（按 sec_uid 隔离）
+const authorMixList = computed(() =>
+  sidebarStore.getUserMixList(props.user_sec_id)
+)
+
+// 只有作者有合集（或当前作品属于合集）时才显示合集选项卡
+const hasCollectionEntry = computed(
+  () =>
+    authorMixList.value.length > 0 ||
+    Boolean(props.currentAweme?.mix_info?.mix_id)
+)
+
+// 切换作者时清空上一个作者的合集播放状态，避免串用
+watch(
+  () => props.user_sec_id,
+  (newId, oldId) => {
+    if (newId && newId !== oldId) {
+      sidebarStore.clearMix()
+    }
+  }
+)
+
+// 当前播放作品变化时，如果正停留在合集 tab，同步到新作品所属合集并定位当前集
+watch(
+  () => props.aweme_id,
+  async (newId, oldId) => {
+    if (!newId || newId === oldId) return
+    if (sidebarStore.activeTab !== 'collection') return
+    const videoMixId = props.currentAweme?.mix_info?.mix_id
+    if (videoMixId) {
+      await sidebarStore.openMixById(
+        videoMixId,
+        false,
+        props.currentAweme?.mix_info?.statis?.current_episode
+      )
+    } else {
+      const firstMix = authorMixList.value[0]
+      if (firstMix) {
+        await sidebarStore.openMixById(firstMix.mix_id)
+      } else {
+        sidebarStore.clearMix()
+        activeName.value = 'works'
+        sidebarStore.setActiveTab('works')
+      }
+    }
+  }
+)
+
+// 若当前在合集 tab 但作者没有任何合集，退回作品 tab
+watch(hasCollectionEntry, (hasEntry) => {
+  if (!hasEntry && activeName.value === 'collection') {
+    activeName.value = 'works'
+    sidebarStore.setActiveTab('works')
+  }
+})
 
 // 当有收藏夹信息时，默认切换到收藏夹 tab
 watch(
@@ -90,7 +191,7 @@ watch(
                 class="video-tabs-title"
                 :class="{ active: activeName === 'collection' }"
                 @click="handleClick('collection')"
-                v-if="mix"
+                v-if="hasCollectionEntry"
               >
                 <span class="video-tabs-title-text">合集</span>
               </div>
@@ -136,11 +237,17 @@ watch(
           </div>
           <!-- 合集 -->
           <div
-            v-if="mix"
+            v-if="hasCollectionEntry"
             class="video-tabs-content-item collection"
             v-show="activeName === 'collection'"
           >
-            <SidebarMixPlaylist :mix="mix" :aweme_id="props.aweme_id ?? ''" />
+            <SidebarMixPlaylist
+              v-if="mix"
+              :key="mix.mix_id"
+              :mix="mix"
+              :aweme_id="props.aweme_id ?? ''"
+            />
+            <Loading v-else :show="true" />
           </div>
           <!-- 相关推荐 -->
           <div

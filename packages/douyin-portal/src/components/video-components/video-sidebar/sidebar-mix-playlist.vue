@@ -62,24 +62,33 @@ const handleItemClick = (item: IAwemeInfo) => {
 
 // 滚动到当前播放的视频
 const scrollToCurrentVideo = () => {
-  if (!scrollContainerRef.value) return
+  const container = scrollContainerRef.value
+  if (!container || container.clientHeight === 0) return
   const currentIndex = awemeList.value.findIndex(
     (item) => item.aweme_id === props.aweme_id
   )
-  if (currentIndex >= 0) {
-    const listItems = scrollContainerRef.value.querySelectorAll(
-      '.mix-list .list-item'
-    )
-    const targetItem = listItems[currentIndex] as HTMLElement
-    if (targetItem) {
-      const container = scrollContainerRef.value
-      const containerHeight = container.clientHeight
-      const itemOffsetTop = targetItem.offsetTop
-      const itemHeight = targetItem.offsetHeight
-      // 滚动到目标位置（居中显示）
-      container.scrollTop = itemOffsetTop - containerHeight / 2 + itemHeight / 2
-    }
-  }
+  if (currentIndex < 0) return
+  const listItems = container.querySelectorAll('.mix-list .list-item')
+  const targetItem = listItems[currentIndex] as HTMLElement
+  if (!targetItem) return
+  const containerRect = container.getBoundingClientRect()
+  const itemRect = targetItem.getBoundingClientRect()
+  if (itemRect.width === 0 && itemRect.height === 0) return
+  const itemTop =
+    container.scrollTop + (itemRect.top - containerRect.top)
+  const targetTop =
+    itemTop - container.clientHeight / 2 + itemRect.height / 2
+  container.scrollTop = Math.max(0, targetTop)
+}
+
+// 等侧栏合集 tab 显示并完成布局后再定位，避免 display:none 时测量为 0
+const scheduleScrollToCurrentVideo = () => {
+  nextTick(() => {
+    scrollToCurrentVideo()
+    requestAnimationFrame(() => {
+      scrollToCurrentVideo()
+    })
+  })
 }
 
 // 初始化（使用 store 中的数据，不请求接口）
@@ -103,15 +112,15 @@ const initLoad = () => {
     hasMore.value = lastEpisode < totalEpisode
 
     // 滚动到当前播放的视频
+    scheduleScrollToCurrentVideo()
     nextTick(async () => {
-      scrollToCurrentVideo()
       // 如果列表较短且有更早的视频，预加载
       if (awemeList.value.length < 10 && hasPrev.value) {
         await loadPrevVideos(false)
         // 预加载完成后重新滚动到当前视频
-        await nextTick()
-        scrollToCurrentVideo()
+        scheduleScrollToCurrentVideo()
       }
+      scheduleScrollToCurrentVideo()
     })
   }
   loading.value = false
@@ -230,6 +239,25 @@ watch(
     }
   },
   { immediate: true }
+)
+
+// 合集 tab 从隐藏变为显示 / 当前播放视频变化时，重新定位到当前集
+watch(
+  () => sidebarStore.activeTab,
+  (tab) => {
+    if (tab === 'collection') {
+      scheduleScrollToCurrentVideo()
+    }
+  }
+)
+
+watch(
+  () => props.aweme_id,
+  () => {
+    if (sidebarStore.activeTab === 'collection') {
+      scheduleScrollToCurrentVideo()
+    }
+  }
 )
 </script>
 
