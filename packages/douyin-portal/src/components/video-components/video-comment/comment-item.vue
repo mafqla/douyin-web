@@ -199,10 +199,19 @@ const getReplyCommentList = async () => {
       cursor.value,
       count.value
     )
-    cursor.value = res.cursor
+    if (!res) return
+    if (res.cursor !== undefined && res.cursor !== null) {
+      cursor.value = res.cursor
+    }
     count.value = 10
+    // 注意：comment-expand 组件里 noMore 表示“还能展开更多”，与接口 has_more 同向
     noMore.value = Boolean(res.has_more)
-    replyCommentList.value.push(...res.comments)
+    if (Array.isArray(res.comments) && res.comments.length > 0) {
+      // 避免滚动/重复点击“展开更多”时出现重复评论
+      const exists = new Set(replyCommentList.value.map((it) => it.cid))
+      const next = res.comments.filter((it) => !exists.has(it.cid))
+      replyCommentList.value.push(...next)
+    }
   } catch (error) {
     console.log(error)
   }
