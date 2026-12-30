@@ -212,9 +212,37 @@ const refreshData = async () => {
 }
 
 // 选择关注用户
+// 保存打开弹框前关注视频流的播放状态，关闭后恢复，避免被作品列表索引覆盖
+type FollowFeedState = {
+  activeVideoIndex: number
+  videosNum: number
+  stopScroll: boolean
+  translateY: number
+}
+
+const captureFollowFeedState = (): FollowFeedState => ({
+  activeVideoIndex: control.activeVideoIndex,
+  videosNum: control.videosNum,
+  stopScroll: control.stopScroll,
+  translateY: control.translateY
+})
+
+const restoreFollowFeedState = (state: FollowFeedState | null) => {
+  if (!state) return
+  control.activeVideoIndex = state.activeVideoIndex
+  control.videosNum = state.videosNum
+  control.stopScroll = state.stopScroll
+  control.translateY = state.translateY
+}
+
+let savedFollowUserState: FollowFeedState | null = null
+
 const selectUser = async (userItem: IFollowingUser) => {
   selectedUserId.value = userItem.uid
   selectedLiveItem.value = null
+  if (!showModalPlayer.value) {
+    savedFollowUserState = captureFollowFeedState()
+  }
 
   // 设置未看视频 ID 列表到 store
   const notSeenIds = userItem.not_seen_item_id_list_v2
@@ -241,6 +269,10 @@ const selectUser = async (userItem: IFollowingUser) => {
 
     if (!res?.aweme_list || res.aweme_list.length === 0) {
       showModalPlayer.value = false
+      nextTick(() => {
+        restoreFollowFeedState(savedFollowUserState)
+        savedFollowUserState = null
+      })
       return
     }
 
@@ -285,12 +317,50 @@ const selectUser = async (userItem: IFollowingUser) => {
   } catch (err) {
     console.error('获取用户视频列表失败:', err)
     showModalPlayer.value = false
+    nextTick(() => {
+      restoreFollowFeedState(savedFollowUserState)
+      savedFollowUserState = null
+    })
   }
 }
 
 // Modal Player 相关
 const showModalPlayer = ref(false)
 const userVideoList = ref<IAwemeInfo[]>([])
+
+// 侧栏「TA的作品」等列表点击后通过路由 modal_id 打开播放弹框
+const showFeedModalPlayer = ref(false)
+let savedFollowFeedState: FollowFeedState | null = null
+
+watch(
+  () => route.query.modal_id,
+  (newModalId, oldModalId) => {
+    if (newModalId && !oldModalId) {
+      // 左侧关注用户选择的弹框已经由 selectUser 打开，不重复打开
+      if (showModalPlayer.value || showFeedModalPlayer.value) return
+      savedFollowFeedState = captureFollowFeedState()
+      showFeedModalPlayer.value = true
+    } else if (!newModalId && oldModalId) {
+      if (!showFeedModalPlayer.value) return
+      showFeedModalPlayer.value = false
+      nextTick(() => {
+        restoreFollowFeedState(savedFollowFeedState)
+        savedFollowFeedState = null
+      })
+    }
+  },
+  { flush: 'sync' }
+)
+
+const handleFeedModalClose = () => {
+  if (showFeedModalPlayer.value) {
+    showFeedModalPlayer.value = false
+    nextTick(() => {
+      restoreFollowFeedState(savedFollowFeedState)
+      savedFollowFeedState = null
+    })
+  }
+}
 
 // 关闭 modal player
 const handleModalClose = async () => {
@@ -307,6 +377,10 @@ const handleModalClose = async () => {
   sidebarStore.setActiveTab('comment')
   // 清除作品视频列表
   sidebarStore.setWorksVideoList([])
+  nextTick(() => {
+    restoreFollowFeedState(savedFollowUserState)
+    savedFollowUserState = null
+  })
 }
 
 // 用户视频加载状态
@@ -417,6 +491,7 @@ watch(
 watch(
   () => control.refresh_index,
   () => {
+    if (showModalPlayer.value || showFeedModalPlayer.value) return
     if (control.refresh_index > 1) {
       getData(control.count)
     }
@@ -654,12 +729,19 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- Sidebar Modal Player -->
+    <!-- Sidebar Modal Player：左侧关注用户选择 -->
     <SidebarModalPlayer
       v-if="showModalPlayer"
       :videoList="sidebarStore.worksVideoList"
       @close="handleModalClose"
       @loadMore="handleLoadMoreUserVideos"
+    />
+
+    <!-- Sidebar Modal Player：侧栏 TA的作品/相关推荐等列表点击打开 -->
+    <SidebarModalPlayer
+      v-if="showFeedModalPlayer && !showModalPlayer"
+      :videoList="sidebarStore.currentVideoList"
+      @close="handleFeedModalClose"
     />
 
     <!-- 右侧视频区域 -->
@@ -670,7 +752,10 @@ onBeforeUnmount(() => {
           <swiper-control />
         </div>
         <div class="slide-list" id="slidelist">
-          <swiper-video :videoList="list" />
+          <swiper-video
+            :videoList="list"
+            :paused="showModalPlayer || showFeedModalPlayer"
+          />
         </div>
       </Loading>
       <!-- 关注流为空 / 上游异常时的兜底提示 -->
