@@ -5,6 +5,15 @@ import type { ISugItem } from '@/api/tyeps/request_response/searchSugRes'
 import { useCurrentVideoStore } from '@/stores/current-video'
 import { userStore } from '@/stores/user'
 import { addSearchHistory, getSearchHistoryScope } from '@/utils/search-history'
+import { getActivePlayer } from '@/utils/active-player'
+
+const props = withDefaults(
+  defineProps<{
+    /** 搜索跳转前是否暂停当前播放器（弹框内使用） */
+    pauseOnSearch?: boolean
+  }>(),
+  { pauseOnSearch: false }
+)
 
 const currentVideoStore = useCurrentVideoStore()
 const store = userStore()
@@ -164,6 +173,9 @@ const openSearch = (rawKeyword: string) => {
     getSearchHistoryScope(store.userInfo?.user?.uid),
     keyword
   )
+  if (props.pauseOnSearch) {
+    getActivePlayer()?.pause()
+  }
   window.open(`/search/${encodeURIComponent(keyword)}?type=general`, '_blank')
   isInputClicked.value = false
   isResult.value = false

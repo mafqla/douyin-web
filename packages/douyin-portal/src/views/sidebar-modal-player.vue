@@ -4,6 +4,8 @@ import { computed, onMounted, onBeforeUnmount, watch, ref, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import SwiperPlayer from '@/components/video-player/swiper-player.vue'
+import ModalTopBar from '@/components/video-player/modal-top-bar.vue'
+import apis from '@/api/apis'
 import { videosCtrolStore } from '@/stores/videos-control'
 import { useSidebarStore } from '@/stores/sidebar'
 
@@ -116,10 +118,48 @@ const findVideoInAllLists = (awemeId: string): IAwemeInfo | undefined => {
   return undefined
 }
 
+// 列表里没有目标作品时（如直接通过 modal_id 链接打开），单独拉取作品详情兜底
+const standaloneAweme = ref<IAwemeInfo | null>(null)
+const fetchingStandalone = ref(false)
+
+const fetchStandaloneVideo = async (awemeId: string) => {
+  if (!awemeId || fetchingStandalone.value) return
+  fetchingStandalone.value = true
+  try {
+    const res: any = await apis.getVideoDetail(awemeId)
+    const detail = res?.aweme_detail
+    if (detail && modalId.value === awemeId) {
+      standaloneAweme.value = detail
+    }
+  } catch (error) {
+    console.warn('获取弹框作品详情失败:', error)
+  } finally {
+    fetchingStandalone.value = false
+  }
+}
+
 // 当前播放的视频（从所有列表中查找）
 const currentAweme = computed(() => {
-  return findVideoInAllLists(modalId.value)
+  const found = findVideoInAllLists(modalId.value)
+  if (found) return found
+  if (
+    standaloneAweme.value &&
+    standaloneAweme.value.aweme_id === modalId.value
+  ) {
+    return standaloneAweme.value
+  }
+  return undefined
 })
+
+watch(
+  () => modalId.value,
+  (id) => {
+    if (id && !findVideoInAllLists(id)) {
+      fetchStandaloneVideo(id)
+    }
+  },
+  { immediate: true }
+)
 
 const loading = computed(() => !currentAweme.value)
 
@@ -391,6 +431,8 @@ const handleClose = () => {
 
   emit('close', currentAwemeId)
 }
+
+// 弹框顶部搜索：由 SearchInput 自行暂停播放并在新标签页打开搜索页
 </script>
 
 <template>
@@ -401,10 +443,8 @@ const handleClose = () => {
       :center="true"
       text="视频加载中..."
     >
-      <!-- 关闭按钮 -->
-      <div class="close-btn" @click="handleClose">
-        <svg-icon class="icon" icon="back-big" />
-      </div>
+      <!-- 返回按钮与搜索框：鼠标在视频区域移动/触屏触碰时显示，静止后隐藏 -->
+      <ModalTopBar icon="back-big" @close="handleClose" />
 
       <!-- 单个视频播放器 -->
       <div class="player-container" v-if="currentAweme">

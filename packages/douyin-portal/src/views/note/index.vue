@@ -13,6 +13,7 @@ import { formatTimeToYMDHMS } from '@/utils/date-format'
 import { getAwemeLink } from '@/utils/aweme-link'
 import SidebarRelatedVideo from '@/components/video-components/video-sidebar/sidebar-related-video.vue'
 import VideoComment from '@/components/video-components/video-comment/video-comment.vue'
+import VideoContextMenu from '@/components/video-components/video-context-menu/video-context-menu.vue'
 
 const currentVideoStore = useCurrentVideoStore()
 const sidebarStore = useSidebarStore()
@@ -123,13 +124,41 @@ useTitle(metaTitle)
 onUnmounted(() => {
   useTitle('抖音-记录美好生活')
 })
+
+// 图集播放器内鼠标右键菜单
+const contextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0
+})
+
+const handleVideoContextMenu = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  if (!target || !target.closest('.note-player-wrapper .note-player')) return
+  event.preventDefault()
+  event.stopPropagation()
+  contextMenu.x = event.clientX
+  contextMenu.y = event.clientY
+  contextMenu.visible = true
+}
+
+const closeContextMenu = () => {
+  contextMenu.visible = false
+}
+
+watch(
+  () => noteDetail.value?.aweme_id,
+  () => {
+    closeContextMenu()
+  }
+)
 </script>
 
 <template>
   <Loading :show="loading" :isShowText="true" :center="true" text="图文加载中">
     <div class="note-page" v-if="noteDetail">
       <!-- 左侧：图集播放器 -->
-      <div class="note-player-wrapper">
+      <div class="note-player-wrapper" @contextmenu="handleVideoContextMenu">
         <ImageGalleryPlayer
           :music_url="musicUrl"
           :imgGallery="imgGallery"
@@ -263,6 +292,13 @@ onUnmounted(() => {
           </div>
         </div>
       </div>
+      <VideoContextMenu
+        :aweme-info="noteDetail"
+        :visible="contextMenu.visible"
+        :x="contextMenu.x"
+        :y="contextMenu.y"
+        @close="closeContextMenu"
+      />
     </div>
   </Loading>
 </template>

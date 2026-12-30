@@ -8,6 +8,8 @@
 export interface ActivePlayerController {
   /** 切换播放/暂停 */
   togglePlay: () => void
+  /** 暂停播放 */
+  pause: () => void
   /** 相对当前进度快进/快退（秒） */
   seekBy: (seconds: number) => void
   /** 调整音量（增减量，0~1 之间） */

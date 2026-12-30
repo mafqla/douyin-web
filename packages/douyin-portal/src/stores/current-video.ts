@@ -53,13 +53,16 @@ export const useCurrentVideoStore = defineStore('currentVideo', () => {
    * video页面使用 scene="comment_top_rec"
    */
   const searchSuggestWord = computed(() => {
-    if (!currentVideo.value?.suggest_words?.suggest_words) {
+    const groups = currentVideo.value?.suggest_words?.suggest_words
+    if (!groups?.length) {
       return null
     }
-    const suggestItem = currentVideo.value.suggest_words.suggest_words.find(
-      (item) => item.scene === currentScene.value
-    )
-    if (suggestItem && suggestItem.words && suggestItem.words.length > 0) {
+    // 优先匹配当前场景（推荐流 detail_inbox_rex / 详情页 comment_top_rec），
+    // 弹框使用详情接口数据时可能只有 comment_top_rec，则回退到任意有词条的推荐组
+    const suggestItem =
+      groups.find((item) => item.scene === currentScene.value && item.words?.length) ||
+      groups.find((item) => item.words?.length)
+    if (suggestItem?.words?.length) {
       return {
         word: suggestItem.words[0].word,
         wordId: suggestItem.words[0].word_id,

@@ -338,6 +338,12 @@ const activePlayerController: ActivePlayerController = {
       xgPlayer.pause()
     }
   },
+  pause: () => {
+    if (!xgPlayer || isDestroyed) return
+    if (!xgPlayer.paused) {
+      xgPlayer.pause()
+    }
+  },
   seekBy: (seconds: number) => {
     if (!xgPlayer || isDestroyed) return
     const duration = Number.isFinite(xgPlayer.duration) ? xgPlayer.duration : 0

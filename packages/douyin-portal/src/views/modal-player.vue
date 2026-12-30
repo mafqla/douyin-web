@@ -2,6 +2,7 @@
 import SwiperVideo from '@/components/swiper/swiper-video.vue'
 import { Loading } from '@/components/common'
 import SidebarModalPlayer from '@/views/sidebar-modal-player.vue'
+import ModalTopBar from '@/components/video-player/modal-top-bar.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
@@ -184,6 +185,8 @@ const handleClose = () => {
 
   emit('close', currentAwemeId)
 }
+
+// 弹框顶部搜索：由 SearchInput 自行暂停播放并在新标签页打开搜索页
 </script>
 
 <template>
@@ -194,10 +197,8 @@ const handleClose = () => {
       :center="true"
       text="视频加载中..."
     >
-      <!-- 关闭按钮 -->
-      <div class="close-btn" @click="handleClose">
-        <svg-icon class="icon" icon="close-big" />
-      </div>
+      <!-- 返回按钮与搜索框：鼠标在视频区域移动/触屏触碰时显示，静止后隐藏 -->
+      <ModalTopBar icon="close-big" @close="handleClose" />
 
       <!-- 视频滚动列表 -->
       <div class="slide-list" id="slidelist">

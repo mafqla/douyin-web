@@ -13,6 +13,7 @@ import { useRoute, onBeforeRouteLeave } from 'vue-router'
 import RelatedComment from './components/related-comment.vue'
 import RelatedVideo from './components/related-video.vue'
 import VideoDetailInfo from './components/video-detail-info.vue'
+import VideoContextMenu from '@/components/video-components/video-context-menu/video-context-menu.vue'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import { getAwemeLink } from '@/utils/aweme-link'
 
@@ -175,6 +176,36 @@ const metaTitle = computed(() => {
     : window.location.href
 })
 useTitle(metaTitle)
+
+// 视频内鼠标右键菜单（详情页播放器同样支持）
+const contextMenu = reactive({
+  visible: false,
+  x: 0,
+  y: 0
+})
+
+const handleVideoContextMenu = (event: MouseEvent) => {
+  const target = event.target as HTMLElement | null
+  if (!target || !target.closest('.video-detail-container .related-video')) {
+    return
+  }
+  event.preventDefault()
+  event.stopPropagation()
+  contextMenu.x = event.clientX
+  contextMenu.y = event.clientY
+  contextMenu.visible = true
+}
+
+const closeContextMenu = () => {
+  contextMenu.visible = false
+}
+
+watch(
+  () => videoDetail.value?.aweme_id,
+  () => {
+    closeContextMenu()
+  }
+)
 </script>
 <template>
   <Loading
@@ -186,7 +217,10 @@ useTitle(metaTitle)
     <div class="video" v-if="videoDetail">
       <div class="video-detail">
         <div class="left-content">
-          <div class="video-detail-container">
+          <div
+            class="video-detail-container"
+            @contextmenu="handleVideoContextMenu"
+          >
             <BasePlayer
               :url="awemeUrl"
               :bit-rates="videoDetail?.video.bit_rate"
@@ -247,6 +281,13 @@ useTitle(metaTitle)
           />
         </div>
       </div>
+      <VideoContextMenu
+        :aweme-info="videoDetail"
+        :visible="contextMenu.visible"
+        :x="contextMenu.x"
+        :y="contextMenu.y"
+        @close="closeContextMenu"
+      />
       <page-footer />
     </div>
   </Loading>
