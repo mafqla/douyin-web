@@ -168,6 +168,12 @@ export default {
   private_aweme: '/aweme/v1/web/private/aweme/',
   // 关注视频流
   follow_feed: '/aweme/v1/web/follow/feed/',
+  // 朋友页视频流
+  friend_feed: '/aweme/v1/web/familiar/feed/',
+  // 朋友页推荐好友列表
+  friend_recommend_users: '/aweme/v1/web/user/recommend/',
+  // 朋友页移除推荐好友（上游路径不接受末尾斜杠）
+  friend_dislike_user: '/aweme/v1/web/recommend/user/dislike',
   // 关注直播列表
   follow_live_feed: '/webcast/web/feed/follow/',
   // 移除粉丝

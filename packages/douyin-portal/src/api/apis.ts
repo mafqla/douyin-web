@@ -59,6 +59,14 @@ import type {
 } from './tyeps/request_response/atListRes'
 import type { ISeriesListRes } from './tyeps/request_response/seriesListRes'
 import type { IPrivateAwemeRes } from './tyeps/request_response/privateAwemeRes'
+import type {
+  IFriendFeedParams,
+  IFriendFeedRes
+} from './tyeps/request_params/friendFeedParams'
+import type {
+  IFriendRecommendParams,
+  IFriendRecommendRes
+} from './tyeps/request_params/friendRecommendParams'
 import type { IFollowFeedRes } from './tyeps/request_response/followFeedRes'
 import type { IFollowFeedParams } from './tyeps/request_params/followFeedParams'
 import type { IFollowingListRes } from './tyeps/request_response/followingListRes'
@@ -728,6 +736,43 @@ export default {
   getFollowFeed: (params: IFollowFeedParams): Promise<IFollowFeedRes> => {
     return request.get(urls.follow_feed, {
       params
+    })
+  },
+
+  /**
+   * @description 获取朋友页视频流
+   * @param {IFriendFeedParams} params 请求参数
+   * @return {Promise<IFriendFeedRes>} 朋友视频流
+   */
+  getFriendFeed: (params: IFriendFeedParams): Promise<IFriendFeedRes> => {
+    return request.get(urls.friend_feed, {
+      params
+    })
+  },
+
+  /**
+   * @description 获取朋友页推荐好友列表
+   * @param {IFriendRecommendParams} params 请求参数
+   * @return {Promise<IFriendRecommendRes>} 推荐好友列表
+   */
+  getFriendRecommendUsers: (
+    params: IFriendRecommendParams
+  ): Promise<IFriendRecommendRes> => {
+    return request.get(urls.friend_recommend_users, {
+      params
+    })
+  },
+
+  /**
+   * @description 移除朋友页推荐好友
+   * @param {string} userId 要移除的用户 id
+   * @return {Promise<ICommonRes>} 操作结果
+   */
+  dislikeFriendRecommendUser: (userId: string): Promise<ICommonRes> => {
+    return request.get(urls.friend_dislike_user, {
+      params: {
+        user_id: userId
+      }
     })
   },
 
