@@ -188,59 +188,17 @@ const liveClarityList = computed<ClarityOption[]>(() => {
     })
   }
   if (qualities.length) {
-    const sorted = [...qualities].sort(
-      (a: any, b: any) => Number(b?.level || 0) - Number(a?.level || 0)
-    )
-    const enabled = sorted.filter(
-      (q: any) => q && String(q?.sdk_key || '') && Number(q?.disable || 0) === 0
-    )
-    const parseSdkParams = (main: any) => {
-      try {
-        const raw = main?.sdk_params
-        return typeof raw === 'string' ? JSON.parse(raw) : raw || {}
-      } catch {
-        return {}
-      }
-    }
-    const getCodec = (main: any, q?: any) => {
-      const sdkCodec = String(parseSdkParams(main)?.VCodec || '').toLowerCase()
-      const optionCodec = String(q?.v_codec || '').toLowerCase()
-      return sdkCodec || optionCodec
-    }
-    const isH264 = (codec: string) =>
-      !codec || codec === '264' || codec === 'h264' || codec === 'avc'
-    // 浏览器 MSE 无法解码 H.265 直播流：以 main.sdk_params.VCodec 为准只列出 H.264 清晰度，
-    // 防止选了“原画”实际播放失败后静默回退到标清，按钮却仍显示原画或直接黑屏。
-    const decodable = enabled.filter((q: any) => {
+    const sorted = [...qualities]
+      .filter(
+        (q: any) => q && String(q?.sdk_key || '') && Number(q?.disable || 0) === 0
+      )
+      .sort((a: any, b: any) => Number(b?.level || 0) - Number(a?.level || 0))
+    // 接口 sdk_params.VCodec / options.v_codec 经常标错（标 h265 实际为 h264），
+    // 不能按声明编码过滤清晰度，否则原画/超清会被错误隐藏，只剩 md 640×360。
+    sorted.forEach((q: any) => {
       const key = String(q?.sdk_key || '')
-      return isH264(getCodec(data?.[key]?.main, q))
+      pushOption(key, String(q?.name || labelFallback[key] || key), Number(q?.level || 0))
     })
-    if (decodable.length) {
-      decodable.forEach((q: any) => {
-        const key = String(q?.sdk_key || '')
-        pushOption(key, String(q?.name || labelFallback[key] || key), Number(q?.level || 0))
-      })
-    } else {
-      // 接口所有清晰度均为 H.265 时，补充 stream_data 里的 H.264 兼容流（常见为 md）
-      const extraKeys = Object.keys(data)
-        .filter((key) => key !== 'ao' && data?.[key]?.main)
-        .sort((a, b) => {
-          const pa = parseSdkParams(data?.[a]?.main)
-          const pb = parseSdkParams(data?.[b]?.main)
-          return Number(pb?.vbitrate || 0) - Number(pa?.vbitrate || 0)
-        })
-      extraKeys.forEach((key) => {
-        if (!isH264(getCodec(data?.[key]?.main))) return
-        pushOption(key, labelFallback[key] || key, 0)
-      })
-    }
-    // 完全没有 H.264 流时才兜底列出接口原始清晰度
-    if (!result.length) {
-      enabled.forEach((q: any) => {
-        const key = String(q?.sdk_key || '')
-        pushOption(key, String(q?.name || labelFallback[key] || key), Number(q?.level || 0))
-      })
-    }
   }
   // 接口未提供 options 时的兜底
   if (!result.length) {
@@ -600,10 +558,10 @@ const stopStreamCheck = () => {
 /**
  * 切换到下一个可用的流
  */
-const switchToNextStream = (): boolean => {
+const switchToNextStream = (force = false): boolean => {
   const now = Date.now()
-  // 检查冷却时间
-  if (now - lastSwitchTime < SWITCH_COOLDOWN) {
+  // 检查冷却时间；播放器报错（如线路编码不支持）时允许立即切换，避免卡在失败线路上
+  if (!force && now - lastSwitchTime < SWITCH_COOLDOWN) {
     return false
   }
 
@@ -836,8 +794,8 @@ const onError = () => {
     return
   }
 
-  // 尝试切换到备用流
-  if (hasAlternativeStream.value && switchToNextStream()) {
+  // 尝试切换到备用流（错误场景不受切换冷却限制，立即尝试下一条线路）
+  if (hasAlternativeStream.value && switchToNextStream(true)) {
     streamCheckMessage.value = '正在切换备用线路...'
     return
   }

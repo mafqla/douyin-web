@@ -53,9 +53,15 @@ export function getStreamUrls(streamUrl: any): string[] {
     const u = pickUrl(v)
     if (u && !urls.includes(u)) urls.push(u)
   }
-  // 优先按接口清晰度从高到低取浏览器可解码的 H.264 流（原画/超清优先）。
-  // 注意 options.qualities 里的 v_codec 经常标错（如标 bytevc1 实际为 h264），
-  // 真实编码以每条流 main.sdk_params.VCodec 为准；H.265 流在普通 Edge/Chrome MSE 中会黑屏。
+  const flv = streamUrl.flv_pull_url || {}
+  const hlsMap = streamUrl.hls_pull_url_map || {}
+  const order = ['FULL_HD1', 'HD1', 'SD1', 'SD2', 'LD1', 'LD2']
+
+  // 旧版 flv_pull_url 的 FULL_HD1 通常是兼容性最好的 H.264 1080P 线路，优先使用。
+  // 接口 options.qualities / main.sdk_params.VCodec 经常标错编码（标 h265 实际为 h264），
+  // 不能据此过滤清晰度，否则首条直播只剩 md 640×360 的兼容流导致画面模糊。
+  push(flv.FULL_HD1)
+
   try {
     const pullData = streamUrl?.live_core_sdk_data?.pull_data || {}
     const rawStreamData = pullData?.stream_data
@@ -73,13 +79,6 @@ export function getStreamUrls(streamUrl: any): string[] {
         return {}
       }
     }
-    const getCodec = (main: any, q?: any) => {
-      const sdkCodec = String(parseSdkParams(main)?.VCodec || '').toLowerCase()
-      const optionCodec = String(q?.v_codec || '').toLowerCase()
-      return sdkCodec || optionCodec
-    }
-    const isH264 = (codec: string) =>
-      !codec || codec === '264' || codec === 'h264' || codec === 'avc'
     const sorted = [...qualities]
       .filter((q: any) => q && Number(q?.disable || 0) === 0)
       .sort((a: any, b: any) => Number(b?.level || 0) - Number(a?.level || 0))
@@ -87,39 +86,24 @@ export function getStreamUrls(streamUrl: any): string[] {
       const main = data?.[key]?.main
       if (!main) return false
       const before = urls.length
-      push(main.hls)
+      // FLV 经本地媒体代理流式转发（补 Referer），首帧更快且无需处理 m3u8 子清单鉴权
       push(main.flv)
+      push(main.hls)
       return urls.length > before
     }
     for (const q of sorted) {
-      const key = String(q?.sdk_key || '')
-      const main = data?.[key]?.main
-      if (!main) continue
-      if (!isH264(getCodec(main, q))) continue
+      pushQuality(String(q?.sdk_key || ''))
+    }
+    // 补充 options 未列出但 stream_data 存在的清晰度（排除 ao 音频流），按码率从高到低兜底
+    const extraKeys = Object.keys(data)
+      .filter((key) => key !== 'ao' && data?.[key]?.main)
+      .sort((a, b) => {
+        const pa = parseSdkParams(data?.[a]?.main)
+        const pb = parseSdkParams(data?.[b]?.main)
+        return Number(pb?.vbitrate || 0) - Number(pa?.vbitrate || 0)
+      })
+    for (const key of extraKeys) {
       pushQuality(key)
-    }
-    // 没有 H.264 清晰度选项时，从 stream_data 里寻找兼容的 H.264 流（常见为 md），避免黑屏
-    if (!urls.length) {
-      const extraKeys = Object.keys(data)
-        .filter((key) => key !== 'ao' && data?.[key]?.main)
-        .sort((a, b) => {
-          const ma = data?.[a]?.main || {}
-          const mb = data?.[b]?.main || {}
-          const pa = parseSdkParams(ma)
-          const pb = parseSdkParams(mb)
-          return Number(pb?.vbitrate || 0) - Number(pa?.vbitrate || 0)
-        })
-      for (const key of extraKeys) {
-        const main = data?.[key]?.main
-        if (!isH264(getCodec(main))) continue
-        pushQuality(key)
-      }
-    }
-    // 所有流均为 H.265 时最后兜底，交给浏览器判断是否支持
-    if (!urls.length) {
-      for (const q of sorted) {
-        pushQuality(String(q?.sdk_key || ''))
-      }
     }
     if (!urls.length) {
       ;['origin', 'uhd', 'hd', 'sd', 'md', 'ld'].forEach(pushQuality)
@@ -127,10 +111,8 @@ export function getStreamUrls(streamUrl: any): string[] {
   } catch {
     // 忽略 stream_data 解析异常，继续使用分辨率映射兜底
   }
-  const flv = streamUrl.flv_pull_url || {}
-  const hlsMap = streamUrl.hls_pull_url_map || {}
-  const order = ['FULL_HD1', 'HD1', 'SD1', 'SD2', 'LD1', 'LD2']
-  // FLV 经本地媒体代理流式转发（补 Referer），首帧更快且无需处理 m3u8 子清单鉴权；HLS 兜底
+
+  // 其余旧版清晰度映射与 HLS 兜底；播放出错时 LivePreviewPlayer 会自动切到下一条线路
   order.forEach((k) => {
     push(flv[k])
     push(hlsMap[k])

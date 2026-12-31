@@ -187,6 +187,15 @@ function openRoom(room: LiveRoomItem | null) {
   window.open(resolved.href, '_blank', 'noopener,noreferrer')
 }
 
+// hero 播放器内的暂停/刷新/静音等控件点击只交给播放器本身，不触发进入直播间
+function handleHeroClick(event: MouseEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.xgplayer-controls, .xgplayer-controls *, button, a, input, [role="button"]')) {
+    return
+  }
+  openRoom(mainRoom.value)
+}
+
 function pickMain(room: LiveRoomItem, index: number) {
   mainIndex.value = rooms.value.findIndex((r) => r.id === room.id)
   if (mainIndex.value < 0) mainIndex.value = index
@@ -520,7 +529,7 @@ onBeforeUnmount(() => {
       <template v-else>
         <template v-if="rooms.length">
           <section class="live-hero">
-            <div class="hero-player" @click="openRoom(mainRoom)">
+            <div class="hero-player" @click="handleHeroClick">
               <LivePreviewPlayer
                 v-if="mainRoom && mainRoom.streams.length"
                 :key="mainRoom.id"
@@ -918,7 +927,12 @@ onBeforeUnmount(() => {
 
 .hero-player:hover .hero-player-hover {
   opacity: 1;
+}
+
+/* hero 悬浮层不拦截播放器控件，只有“点击进入直播间”胶囊可点击 */
+.hero-player .hero-player-hover .live-enter-pill {
   pointer-events: auto;
+  cursor: pointer;
 }
 
 .hero-player .hero-player-hover .live-portrait-live-tag {
