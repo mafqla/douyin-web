@@ -15,6 +15,7 @@ import { v4 as uuidv4 } from 'uuid'
 import { onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import Player, { Danmu, Events, type IPlayerOptions } from 'xgplayer'
 import 'xgplayer/dist/index.min.css'
+import 'xgplayer/es/plugins/playNext/index.css'
 import automaticContinuous from './plugin/automatic-continuous/automatic-continuous'
 import ClaritySwitch from './plugin/clarity-switch/clarity-switch'
 import DouyinDanmaku from './plugin/danmaku'
@@ -28,6 +29,7 @@ import watchLater from './plugin/watch-later/watch-later'
 
 import type { BitRate } from '@/api/tyeps/common/video'
 import { buildVideoSources } from '@/utils/video-source'
+import { ClearKeyMseDriver, type ClearKeyDrmConfig } from '@/utils/clear-key-mse'
 import { Toast } from '@/components/ui/toast'
 import {
   registerActivePlayer,
@@ -63,7 +65,10 @@ interface PlayerProps {
   previewTitle?: string
   authorName?: string
   coverUrl?: string
+  audioUrl?: string
   roomMode?: boolean
+  hasNext?: boolean
+  clearKey?: ClearKeyDrmConfig | null
 }
 const props = withDefaults(defineProps<PlayerProps>(), {
   url: '',
@@ -78,7 +83,10 @@ const props = withDefaults(defineProps<PlayerProps>(), {
   previewTitle: '',
   authorName: '',
   coverUrl: '',
-  roomMode: false
+  audioUrl: '',
+  roomMode: false,
+  hasNext: false,
+  clearKey: null
 })
 // const player = ref<any>(null)
 const uniqueId = uuidv4()
@@ -113,11 +121,24 @@ const playerIgnores = [
   ...(((props.options?.ignores as string[] | undefined) ?? []) as string[]),
   ...(props.loopControl ? ['automaticContinuous'] : [])
 ]
+// 加密长视频（CENC）使用 ClearKey + MSE 播放，避免原生 <video> 报解码错误
+const isClearKeyMode = Boolean(props.clearKey?.kidHex && props.clearKey?.keyHex)
+let drmMediaSource: MediaSource | null = null
+let drmBlobUrl = ''
+let drmDriver: ClearKeyMseDriver | null = null
+if (
+  isClearKeyMode &&
+  typeof window !== 'undefined' &&
+  typeof MediaSource !== 'undefined'
+) {
+  drmMediaSource = new MediaSource()
+  drmBlobUrl = URL.createObjectURL(drmMediaSource)
+}
 const playerOptions = ref<IPlayerOptions>({
   ...props.options,
   ignores: playerIgnores,
   id: `xgplayer-${uniqueId}`,
-  url: sources.value[0] ?? '',
+  url: drmBlobUrl || sources.value[0] || '',
   width: '100%',
   height: '100%',
   playsinline: true,
@@ -232,6 +253,10 @@ const playerOptions = ref<IPlayerOptions>({
         awemeId: props.awemeId,
         duration: props.duration
       },
+  // 使用 xgplayer 内置 PlayNext 图标，位置/尺寸与播放键保持一致
+  playNext: {
+    urlList: props.hasNext ? ['next'] : []
+  },
   plugins: [
     ...(props.roomMode
       ? [DouyinDanmaku, LiveGiftSetting, LiveRotate, miniWin, ClaritySwitch]
@@ -256,6 +281,8 @@ let isUpdatingFromPlayer = false // 防止音量循环更新
 let retryCount = 0 // 连续切换备用地址的次数，用于延长重试间隔
 let isSwitchingSource = false // 正在切换备用地址，忽略期间的错误事件
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+// 部分长视频接口把视频轨和音频轨分开返回，音频由独立 Audio 元素跟随播放器同步
+let audioPlayer: HTMLAudioElement | null = null
 
 const clearRetryTimer = () => {
   if (retryTimer) {
@@ -318,6 +345,10 @@ const switchToNextSource = () => {
 
 const handleSourceError = () => {
   if (isDestroyed || isSwitchingSource) return
+  if (isClearKeyMode) {
+    emit('error')
+    return
+  }
   clearRetryTimer()
   retryTimer = setTimeout(switchToNextSource, 600 * (retryCount + 1))
 }
@@ -327,6 +358,81 @@ const initPlayer = () => {
   if (xgPlayer && playerSetting.muted) {
     xgPlayer.muted = true
   }
+  if (isClearKeyMode && drmMediaSource && xgPlayer && props.clearKey) {
+    const videoElement = (xgPlayer as any).media as HTMLVideoElement
+    const drmAudioUrls = (
+      props.clearKey.audioUrls?.length
+        ? props.clearKey.audioUrls
+        : props.clearKey.audioUrl
+          ? [props.clearKey.audioUrl]
+          : props.audioUrl
+            ? [props.audioUrl]
+            : []
+    ).filter(Boolean)
+    drmDriver = new ClearKeyMseDriver({
+      mediaSource: drmMediaSource,
+      video: videoElement,
+      videoUrls: sources.value.length ? sources.value : [],
+      audioUrls: drmAudioUrls,
+      kidHex: props.clearKey.kidHex,
+      keyHex: props.clearKey.keyHex,
+      duration: props.clearKey.duration,
+      onError: (error) => {
+        console.warn('[BasePlayer] ClearKey MSE 播放失败:', error)
+        if (!isDestroyed) emit('error')
+      }
+    })
+    drmDriver.start().catch((error) => {
+      console.warn('[BasePlayer] ClearKey MSE 启动失败:', error)
+      if (!isDestroyed) emit('error')
+    })
+  }
+}
+
+const syncAudioVolume = () => {
+  if (!audioPlayer || !xgPlayer) return
+  audioPlayer.volume = xgPlayer.volume
+  audioPlayer.muted = xgPlayer.muted
+}
+
+const setupAudioSync = () => {
+  if (!xgPlayer || !props.audioUrl || isClearKeyMode) return
+  audioPlayer = new Audio(props.audioUrl)
+  audioPlayer.preload = 'auto'
+  const player = xgPlayer
+  const audio = audioPlayer
+
+  player.on(Events.PLAY, () => {
+    syncAudioVolume()
+    audio.playbackRate = player.playbackRate || 1
+    if (Number.isFinite(player.currentTime) && Math.abs(audio.currentTime - player.currentTime) > 0.3) {
+      audio.currentTime = player.currentTime
+    }
+    audio.play().catch(() => {})
+  })
+  player.on(Events.PAUSE, () => {
+    audio.pause()
+  })
+  player.on(Events.ENDED, () => {
+    audio.pause()
+  })
+  player.on(Events.SEEKING, () => {
+    audio.pause()
+  })
+  player.on(Events.SEEKED, () => {
+    if (Number.isFinite(player.currentTime)) audio.currentTime = player.currentTime
+    if (!player.paused) {
+      audio.playbackRate = player.playbackRate || 1
+      audio.play().catch(() => {})
+    }
+  })
+  player.on(Events.TIME_UPDATE, () => {
+    if (audio.paused || !Number.isFinite(player.currentTime)) return
+    if (Math.abs(audio.currentTime - player.currentTime) > 0.35) {
+      audio.currentTime = player.currentTime
+    }
+  })
+  player.on(Events.VOLUME_CHANGE, syncAudioVolume)
 }
 
 const play = () => {
@@ -430,6 +536,7 @@ const activePlayerController: ActivePlayerController = {
 onMounted(() => {
   initPlayer()
   if (!xgPlayer) return
+  setupAudioSync()
   // 当前视频激活时注册为"当前播放器"，供全局快捷键操作
   if (props.isPlay) {
     ;(xgPlayer.getPlugin('miniWin') as any)?.adoptSharedMiniSession?.()
@@ -498,6 +605,12 @@ onMounted(() => {
     console.log('...args', time)
     return true
   })
+  xgPlayer.usePluginHooks('playNext', 'nextClick', () => {
+    if (!props.hasNext) return true
+    emit('next')
+    // 返回 false 阻止内置插件默认把 src 改成 urlList 的占位地址
+    return false
+  })
 })
 
 watch(
@@ -562,6 +675,7 @@ watch(
   (newRate) => {
     if (isDestroyed || !xgPlayer) return
     xgPlayer.playbackRate = newRate
+    if (audioPlayer) audioPlayer.playbackRate = newRate
     // 更新插件 UI - 使用 getPlugin 方法
     const playbackPlugin = xgPlayer.getPlugin('playbackPlugin')
     if (playbackPlugin) {
@@ -627,19 +741,33 @@ onBeforeUnmount(() => {
   }
   isDestroyed = true
   clearRetryTimer()
+  if (drmDriver) {
+    drmDriver.destroy()
+    drmDriver = null
+  }
+  if (audioPlayer) {
+    audioPlayer.pause()
+    audioPlayer.removeAttribute('src')
+    audioPlayer = null
+  }
   unregisterActivePlayer(activeToken)
   if (xgPlayer) {
     xgPlayer.off(Events.ERROR, handleSourceError)
     xgPlayer.destroy()
     xgPlayer = null
   }
+  if (drmBlobUrl) {
+    URL.revokeObjectURL(drmBlobUrl)
+    drmBlobUrl = ''
+  }
+  drmMediaSource = null
 })
 
 // 传入的地址变化时，从第一个地址重新开始播放
 watch(
   () => sources.value[0],
   (newSource) => {
-    if (isDestroyed || !xgPlayer || !newSource) return
+    if (isDestroyed || !xgPlayer || !newSource || isClearKeyMode) return
     clearRetryTimer()
     retryCount = 0
     isSwitchingSource = false
@@ -661,6 +789,7 @@ const emit = defineEmits<{
   clarityChange: [data: { value: string; label: string; clarityOption?: any }]
   error: []
   destroy: []
+  next: []
 }>()
 </script>
 <template>
@@ -819,6 +948,25 @@ xg-start-inner {
     margin-left: 0;
     margin-right: 0;
     height: 32px;
+  }
+
+  .xgplayer-playnext {
+    width: 32px;
+    height: 32px;
+    margin-right: 8px;
+
+    .xgplayer-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+
+      svg {
+        width: 18px;
+        height: 30px;
+      }
+    }
   }
 
   .xg-center-grid {
@@ -1149,6 +1297,7 @@ xg-start-inner {
   // 左侧控件
   .xg-left-grid {
     .xgplayer-play,
+    .xgplayer-playnext,
     .xgplayer-time,
     .xgplayer-live-refresh {
       opacity: 0.3;

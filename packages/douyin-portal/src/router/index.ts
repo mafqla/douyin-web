@@ -12,6 +12,12 @@ const routes: RouteRecordRaw[] = [
       ...menuRoutes,
       ...otherRoutes,
       {
+        path: '/vs/:id',
+        alias: '/lvdetail/:id',
+        name: 'vs-detail',
+        component: () => import('@/views/theater-detail.vue')
+      },
+      {
         path: '/categorynew/:cid',
         name: 'live-category',
         component: () => import('@/views/live.vue')
@@ -22,6 +28,11 @@ const routes: RouteRecordRaw[] = [
     path: '/live/:roomId',
     name: 'live-room',
     component: () => import('@/views/live-room.vue')
+  },
+  {
+    path: '/drama/:id',
+    name: 'drama-detail',
+    component: () => import('@/views/series-detail.vue')
   },
   {
     path: '/:pathMatch(.*)*',

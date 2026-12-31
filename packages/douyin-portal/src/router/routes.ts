@@ -67,7 +67,7 @@ export const menuRoutes: MenuRoute[] = [
   {
     path: '/drama',
     name: 'drama',
-    component: () => import('@/views/theater.vue'),
+    component: () => import('@/views/series.vue'),
     meta: { title: '短剧', icon: '-960', group: 3 }
   },
   {
@@ -135,6 +135,11 @@ export const menuRoutes: MenuRoute[] = [
 
 // 非菜单路由（不在侧边栏显示）
 export const otherRoutes: RouteRecordRaw[] = [
+  {
+    path: '/vschannel/:key',
+    name: 'vschannel',
+    component: () => import('@/views/theater-channel.vue')
+  },
   {
     path: '/video/:id',
     name: 'video',

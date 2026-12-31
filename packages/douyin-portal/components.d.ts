@@ -127,6 +127,7 @@ declare module 'vue' {
     SwiperVideo: typeof import('./src/components/swiper/swiper-video.vue')['default']
     SwitchButton: typeof import('./src/components/user/user-header/switch-button.vue')['default']
     TabsItem: typeof import('./src/components/user/user-tab/tabs-item.vue')['default']
+    TheaterHistoryModal: typeof import('./src/components/channel/TheaterHistoryModal.vue')['default']
     TitleBox: typeof import('./src/components/discover/discover-item/title-box.vue')['default']
     ToastContainer: typeof import('./src/components/ui/toast/toast-container.vue')['default']
     ToastItem: typeof import('./src/components/ui/toast/toast-item.vue')['default']

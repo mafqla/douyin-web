@@ -201,6 +201,18 @@ export default {
   live_im_fetch: '/aweme/v1/web/webcast/im/fetch/',
   // 直播间在线观众榜单
   live_audience_rank: '/aweme/v1/web/webcast/ranklist/audience/',
+  // 放映厅分类 feed
+  lvideo_theater_feed: '/aweme/v1/web/lvideo/theater/feed/',
+  medium_related_feed: '/aweme/v1/web/medium_related/feed/',
+  // 短剧频道卡片 feed
+  series_card_feed: '/aweme/v1/web/series/card/feed/',
+  // 小游戏 gamehub
+  microgame_home: '/aweme/v1/web/mgplatform/api/apps/gamehub/home',
+  microgame_categories: '/aweme/v1/web/mgplatform/api/apps/gamehub/categories',
+  microgame_modules: '/aweme/v1/web/mgplatform/api/apps/gamehub/modules',
+  microgame_module_change: '/aweme/v1/web/mgplatform/api/apps/gamehub/module/change',
+  microgame_category_games: '/aweme/v1/web/mgplatform/api/apps/gamehub/category/games',
+  microgame_rank: '/aweme/v1/web/mgplatform/api/apps/gamehub/rank',
 
   // ----------------- 通知 -----------------
   // 通知列表

@@ -1290,6 +1290,7 @@ export default {
    * @param params aweme_id 或 vid
    */
   getLongVideoDetail: (params: {
+    episode_id?: string
     aweme_id?: string
     vid?: string
   }): Promise<ICommonRes> => {
@@ -1300,9 +1301,12 @@ export default {
 
   /**
    * @description 获取长视频元信息
-   * @param params aweme_id 或 vid
+   * @param params album_id / aweme_id_current / episode_id_current
    */
   getLongVideoMeta: (params: {
+    album_id?: string
+    aweme_id_current?: string
+    episode_id_current?: string
     aweme_id?: string
     vid?: string
   }): Promise<ICommonRes> => {
@@ -1526,7 +1530,7 @@ export default {
    */
   getSeriesDetail: (series_id: string): Promise<ISeriesDetailRes> => {
     return request.get(urls.series_detail, {
-      params: { series_id }
+      params: { series_id, req_from: 'channel_pc_web' }
     })
   },
 
@@ -1539,10 +1543,17 @@ export default {
   getSeriesAweme: (
     series_id: string,
     cursor: number = 0,
-    count: number = 10
+    count: number = 12,
+    options: { pull_type?: number; source?: string } = {}
   ): Promise<ISeriesAwemeRes> => {
     return request.get(urls.series_aweme, {
-      params: { series_id, cursor, count }
+      params: {
+        series_id,
+        cursor,
+        count,
+        pull_type: options.pull_type ?? 2,
+        source: options.source ?? 'playlet_homepage_hot'
+      }
     })
   },
 
@@ -1558,7 +1569,7 @@ export default {
     })
   },
 
-  // ==================== 直播频道 / 直播间 ====================
+  // ==================== 直播 / 放映厅 / 短剧 / 小游戏频道 ====================
 
   /**
    * @description 直播频道 / 更多直播 feed
@@ -1639,5 +1650,75 @@ export default {
         rank_type: params.rank_type ?? 30
       }
     })
+  },
+
+  /**
+   * @description 放映厅分类 feed
+   */
+  getLvideoTheaterFeed: (
+    custom_album_type: number | string = 1,
+    cursor = 0,
+    count = 12
+  ): Promise<any> => {
+    return request.get(urls.lvideo_theater_feed, {
+      params: { custom_album_type, cursor, count }
+    })
+  },
+
+  /**
+   * @description 放映厅相关推荐（详情页更多节目）
+   */
+  getMediumRelatedFeed: (params: Record<string, string | number>): Promise<any> => {
+    return request.get(urls.medium_related_feed, { params })
+  },
+
+  /**
+   * @description 短剧频道卡片 feed
+   */
+  getSeriesCardFeed: (offset = 0, count = 16): Promise<any> => {
+    return request.get(urls.series_card_feed, {
+      params: { offset, count }
+    })
+  },
+
+  /**
+   * @description 小游戏首页模块
+   */
+  getMicrogameHome: (): Promise<any> => request.get(urls.microgame_home),
+
+  /**
+   * @description 小游戏分类
+   */
+  getMicrogameCategories: (): Promise<any> =>
+    request.get(urls.microgame_categories),
+
+  /**
+   * @description 小游戏模块列表（今日推荐 / 新游速递 / 榜单 / 分类精选 / 福利）
+   */
+  getMicrogameModules: (params: Record<string, string | number> = {}): Promise<any> =>
+    request.get(urls.microgame_modules, { params }),
+
+  /**
+   * @description 小游戏模块换一换
+   */
+  changeMicrogameModule: (params: Record<string, string | number>): Promise<any> =>
+    request.get(urls.microgame_module_change, { params }),
+
+  /**
+   * @description 小游戏分类下游戏列表
+   */
+  getMicrogameCategoryGames: (
+    params: Record<string, string | number> = {}
+  ): Promise<any> => request.get(urls.microgame_category_games, { params }),
+
+  /**
+   * @description 小游戏榜单
+   */
+  getMicrogameRank: (names: string[], limit = 20, offset = 0): Promise<any> => {
+    const params = new URLSearchParams()
+    names.forEach((n) => params.append('name[]', n))
+    params.append('limit', String(limit))
+    params.append('offset', String(offset))
+    return request.get(`${urls.microgame_rank}?${params.toString()}`)
   }
 }
