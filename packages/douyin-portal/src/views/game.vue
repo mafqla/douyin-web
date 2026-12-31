@@ -527,7 +527,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-else-if="!categoryLoading && !categoryGames.length" class="game-empty">该分类暂时没有游戏</div>
         <div v-if="categoryGames.length && categoryLoading" class="category-load-more">
-          <Loading :show="true" :isShowText="false" :center="true" />
+          <Loading :show="true" :isShowText="false" />
         </div>
         <div v-else-if="categoryGames.length && !categoryHasMore" class="category-end">
           没有更多了
@@ -1624,7 +1624,12 @@ onBeforeUnmount(() => {
 .category-load-more {
   display: flex;
   justify-content: center;
-  padding: 18px 0 6px;
+  padding: 10px 0 12px;
+}
+
+.category-load-more :deep(.loading) {
+  margin-top: 0;
+  padding-bottom: 0;
 }
 
 .category-end {
