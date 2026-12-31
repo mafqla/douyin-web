@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import apis from '@/api/apis'
 import ChannelTabs, { type ChannelTabItem } from '@/components/channel/ChannelTabs.vue'
+import { videosCtrolStore } from '@/stores/videos-control'
 import { pickUrl } from '@/utils/channel-format'
 
 interface MiniGame {
@@ -30,7 +31,9 @@ interface RankColumn {
 
 const loading = ref(true)
 const errorMsg = ref('')
-const activeTab = ref<string | number>('recommend')
+const control = videosCtrolStore()
+const activeTab = ref<string>('recommend')
+const scrollRef = ref<HTMLElement | null>(null)
 const categories = ref<{ id: number; name: string }[]>([
   { id: 301, name: '休闲益智' },
   { id: 303, name: '拟真模拟' },
@@ -52,6 +55,7 @@ const categoryLoading = ref(false)
 const categoryHasMore = ref(false)
 const categoryNextOffset = ref(0)
 const activeCategoryId = ref<number | null>(null)
+let categoryRequestSeq = 0
 
 const showClientModal = ref(false)
 const modalSourceGame = ref<MiniGame | null>(null)
@@ -62,10 +66,20 @@ const shufflePending = ref<Record<string, boolean>>({ today: false, new: false }
 
 const tabs = computed<ChannelTabItem[]>(() => [
   { label: '推荐', value: 'recommend' },
-  ...categories.value.map((c) => ({ label: c.name, value: c.id }))
+  ...categories.value.map((c) => ({ label: c.name, value: `cat-${c.id}` }))
 ])
 
 const topTabs = computed(() => tabs.value)
+
+const activeCategoryName = computed(() => {
+  const id = activeCategoryId.value
+  if (id === null) return '小游戏'
+  return (
+    categories.value.find((c) => c.id === id)?.name ||
+    categoryModules.value.find((c) => String(c.id) === String(id))?.name ||
+    '小游戏'
+  )
+})
 
 function extractLabel(game: any, type: string): string {
   const sublabels = game?.sublabels || {}
@@ -80,6 +94,18 @@ function extractLabel(game: any, type: string): string {
     return first?.label || ''
   }
   return ''
+}
+
+function gameTagList(g: MiniGame): string[] {
+  const raw: any = g.raw || {}
+  const list = raw.tags || raw.tag_list || raw.game_tags || []
+  if (Array.isArray(list)) {
+    const tags = list
+      .map((t: any) => (typeof t === 'string' ? t : t?.name || t?.tag || t?.label || ''))
+      .filter(Boolean)
+    if (tags.length) return tags.slice(0, 2)
+  }
+  return g.tagLabel ? [g.tagLabel] : []
 }
 
 function normalizeGame(g: any): MiniGame {
@@ -156,7 +182,7 @@ async function loadHome() {
       apis.getMicrogameHome(),
       apis.getMicrogameCategories(),
       apis.getMicrogameModules(),
-      apis.getMicrogameRank(['热门榜', '畅销榜', '新游榜'], 20, 0)
+      apis.getMicrogameRank(['热门榜', '畅销榜'], 20, 0)
     ])
 
     if (homeRes.status === 'fulfilled') {
@@ -212,7 +238,7 @@ async function loadHome() {
           }
         } else if (it.module_type === 12 || it.module_name === '榜单排行') {
           const ranks = Array.isArray(payload.rank) ? payload.rank : []
-          rankColumns.value = ranks.map((r: any) => ({
+          rankColumns.value = ranks.slice(0, 2).map((r: any) => ({
             rank_name: r.rank_name || '榜单',
             games: normalizeGames(r.games).slice(0, 9)
           }))
@@ -231,7 +257,7 @@ async function loadHome() {
 
     if (rankRes.status === 'fulfilled' && !rankColumns.value.length) {
       const ranks: any = (rankRes.value as any)?.data?.rank || []
-      rankColumns.value = (Array.isArray(ranks) ? ranks : []).map((r: any) => ({
+      rankColumns.value = (Array.isArray(ranks) ? ranks : []).slice(0, 2).map((r: any) => ({
         rank_name: r.rank_name || '榜单',
         games: normalizeGames(r.games).slice(0, 9)
       }))
@@ -281,63 +307,121 @@ async function rotateModule(key: 'today' | 'new') {
   }
 }
 
-async function selectTab(value: string | number) {
-  activeTab.value = value
-  if (typeof value === 'number' || value === 'recommend') {
-    activeCategoryId.value = null
-    return
-  }
-  const raw = String(value)
-  if (raw.startsWith('cat-')) {
-    const id = Number(raw.replace('cat-', ''))
-    activeCategoryId.value = id
-    categoryLoading.value = true
+function resetCategoryView() {
+  categoryRequestSeq += 1
+  activeCategoryId.value = null
+  categoryGames.value = []
+  categoryHasMore.value = false
+  categoryNextOffset.value = 0
+  categoryLoading.value = false
+}
+
+async function selectCategory(id: number) {
+  const seq = ++categoryRequestSeq
+  activeCategoryId.value = id
+  categoryGames.value = []
+  categoryNextOffset.value = 0
+  categoryHasMore.value = false
+  categoryLoading.value = true
+  scrollRef.value?.scrollTo({ top: 0 })
+  try {
+    const res: any = await apis.getMicrogameCategoryGames({
+      first_category_id: id,
+      offset: 0,
+      limit: 20
+    })
+    if (seq !== categoryRequestSeq) return
+    const data = res?.data || {}
+    categoryGames.value = normalizeGames(data.games)
+    categoryHasMore.value = !!data.has_more && categoryGames.value.length > 0
+    categoryNextOffset.value = Number(data.next_offset || categoryGames.value.length)
+  } catch {
+    if (seq !== categoryRequestSeq) return
     categoryGames.value = []
-    categoryNextOffset.value = 0
     categoryHasMore.value = false
-    try {
-      const res: any = await apis.getMicrogameCategoryGames({
-        first_category_id: id,
-        offset: 0,
-        limit: 20
-      })
-      const data = res?.data || {}
-      categoryGames.value = normalizeGames(data.games)
-      categoryHasMore.value = !!data.has_more
-      categoryNextOffset.value = Number(data.next_offset || categoryGames.value.length)
-    } catch {
-      categoryGames.value = []
-    } finally {
-      categoryLoading.value = false
-    }
-    return
+  } finally {
+    if (seq === categoryRequestSeq) categoryLoading.value = false
   }
-  if (raw.startsWith('mod-')) {
-    activeCategoryId.value = null
-    const target = categoryModules.value.find((c) => `mod-${c.id}` === raw)
-    if (target) categoryGames.value = target.games
+  if (seq === categoryRequestSeq) {
+    await ensureCategoryFilled()
+  }
+}
+
+async function ensureCategoryFilled(maxRounds = 8) {
+  for (let i = 0; i < maxRounds; i += 1) {
+    await nextTick()
+    const el = scrollRef.value
+    if (
+      !el ||
+      activeCategoryId.value === null ||
+      !categoryHasMore.value ||
+      categoryLoading.value
+    ) {
+      return
+    }
+    if (el.scrollHeight - el.scrollTop - el.clientHeight >= 240) return
+    const before = categoryGames.value.length
+    await loadMoreCategory()
+    if (categoryGames.value.length === before && !categoryHasMore.value) return
   }
 }
 
 async function loadMoreCategory() {
-  if (categoryLoading.value || !activeCategoryId.value || !categoryHasMore.value) return
+  const id = activeCategoryId.value
+  if (categoryLoading.value || id === null || !categoryHasMore.value) return
+  const seq = categoryRequestSeq
   categoryLoading.value = true
   try {
-    const res: any = await apis.getMicrogameCategoryGames({
-      first_category_id: activeCategoryId.value,
-      offset: categoryNextOffset.value,
-      limit: 20
-    })
-    const data = res?.data || {}
-    const incoming = normalizeGames(data.games)
-    categoryGames.value = mergeGamesById(categoryGames.value, incoming)
-    categoryHasMore.value = !!data.has_more
-    categoryNextOffset.value = Number(data.next_offset || categoryNextOffset.value + incoming.length)
+    // 部分分类接口会返回空页但 has_more 仍为 true，需要继续向后翻页直到拿到数据
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const prevOffset = categoryNextOffset.value
+      const res: any = await apis.getMicrogameCategoryGames({
+        first_category_id: id,
+        offset: prevOffset,
+        limit: 20
+      })
+      if (seq !== categoryRequestSeq) return
+      const data = res?.data || {}
+      const incoming = normalizeGames(data.games)
+      const before = categoryGames.value.length
+      if (incoming.length) {
+        categoryGames.value = mergeGamesById(categoryGames.value, incoming)
+      }
+      const rawNext = Number(data.next_offset)
+      const nextOffset = Number.isFinite(rawNext) && rawNext > prevOffset ? rawNext : prevOffset + 20
+      categoryNextOffset.value = nextOffset
+      categoryHasMore.value = !!data.has_more && nextOffset > prevOffset
+      if (!categoryHasMore.value) return
+      // 拿到新数据，或已确认没有更多时结束；空页则继续取下一页
+      if (categoryGames.value.length > before) return
+      if (!incoming.length && attempt === 5) return
+    }
   } catch {
+    if (seq !== categoryRequestSeq) return
     categoryHasMore.value = false
   } finally {
-    categoryLoading.value = false
+    if (seq === categoryRequestSeq) categoryLoading.value = false
   }
+}
+
+function onGameScroll(e: Event) {
+  const el = e.target as HTMLElement
+  if (activeCategoryId.value === null) return
+  if (el.scrollHeight - el.scrollTop - el.clientHeight < 240) {
+    loadMoreCategory().then(() => {
+      if (activeCategoryId.value !== null) ensureCategoryFilled()
+    })
+  }
+}
+
+function selectTab(value: string | number) {
+  const raw = String(value)
+  // 首页「分类精选」沿用 mod-<category_id>，这里统一映射到顶部分类 tab
+  if (raw.startsWith('mod-')) {
+    activeTab.value = `cat-${raw.slice(4)}`
+    return
+  }
+  activeTab.value = raw
 }
 
 const rankClass = (index: number) => {
@@ -346,7 +430,40 @@ const rankClass = (index: number) => {
 
 const rankColumnClass = (index: number) => ['hot', 'best', 'new'][index] || 'hot'
 
-watch(activeTab, (val) => selectTab(val))
+watch(activeTab, (val) => {
+  const raw = String(val)
+  if (raw === 'recommend') {
+    resetCategoryView()
+    scrollRef.value?.scrollTo({ top: 0 })
+    return
+  }
+  if (raw.startsWith('cat-')) {
+    const id = Number(raw.slice(4))
+    if (id) {
+      selectCategory(id)
+      return
+    }
+  }
+  resetCategoryView()
+})
+
+function refreshCurrent() {
+  if (activeCategoryId.value !== null) {
+    selectCategory(activeCategoryId.value)
+    return
+  }
+  scrollRef.value?.scrollTo({ top: 0 })
+  loadHome()
+}
+
+watch(
+  () => control.refreshVersion,
+  (newVal, oldVal) => {
+    if (oldVal !== undefined) {
+      refreshCurrent()
+    }
+  }
+)
 
 onMounted(() => {
   loadHome()
@@ -366,11 +483,11 @@ onBeforeUnmount(() => {
       <ChannelTabs
         :tabs="topTabs"
         :modelValue="activeTab"
-        @update:modelValue="activeTab = $event"
+        @update:modelValue="selectTab($event)"
       />
     </div>
 
-    <div class="game-scroll">
+    <div ref="scrollRef" class="game-scroll" @scroll.passive="onGameScroll">
       <div v-if="loading" class="game-loading">
         <Loading :show="true" :isShowText="true" :center="true" />
       </div>
@@ -381,9 +498,9 @@ onBeforeUnmount(() => {
       </div>
 
       <!-- 分类结果视图 -->
-      <template v-else-if="activeTab !== 'recommend' && activeCategoryId !== null">
+      <template v-else-if="activeCategoryId !== null">
         <div class="category-result-head">
-          <h2>{{ categories.find((c) => c.id === activeCategoryId)?.name || '小游戏' }}</h2>
+          <h2>{{ activeCategoryName }}</h2>
           <span>{{ categoryGames.length }} 款游戏</span>
         </div>
         <div v-if="categoryGames.length" class="game-grid-list">
@@ -396,17 +513,24 @@ onBeforeUnmount(() => {
           >
             <img class="game-row-icon" :src="game.roundIcon || game.icon" :alt="game.name" loading="lazy" />
             <div class="game-row-info">
-              <div class="game-row-name">{{ game.name }}</div>
-              <div v-if="game.players" class="game-row-players">{{ game.players }}</div>
+              <div class="game-row-title-line">
+                <div class="game-row-name">{{ game.name }}</div>
+                <span v-for="tag in gameTagList(game)" :key="tag" class="game-tag">{{ tag }}</span>
+              </div>
               <div v-if="game.summary" class="game-row-summary">{{ game.summary }}</div>
             </div>
             <span class="game-row-play-btn">玩一玩</span>
           </button>
         </div>
-        <div v-else-if="!categoryLoading" class="game-empty">该分类暂时没有游戏</div>
-        <div v-if="categoryLoading" class="category-loading">加载中...</div>
-        <div v-else-if="categoryHasMore" class="load-more-row">
-          <button type="button" @click="loadMoreCategory">加载更多</button>
+        <div v-if="categoryLoading && !categoryGames.length" class="category-loading">
+          <Loading :show="true" :isShowText="true" :center="true" />
+        </div>
+        <div v-else-if="!categoryLoading && !categoryGames.length" class="game-empty">该分类暂时没有游戏</div>
+        <div v-if="categoryGames.length && categoryLoading" class="category-load-more">
+          <Loading :show="true" :isShowText="false" :center="true" />
+        </div>
+        <div v-else-if="categoryGames.length && !categoryHasMore" class="category-end">
+          没有更多了
         </div>
       </template>
 
@@ -571,16 +695,19 @@ onBeforeUnmount(() => {
                 >
                   <span class="rank-index" :class="rankClass(index)">{{ index + 1 }}</span>
                   <img :src="game.roundIcon || game.icon" :alt="game.name" loading="lazy" />
-                  <span class="rank-name">{{ game.name }}</span>
-                  <span v-if="game.summary" class="rank-summary">{{ game.summary }}</span>
+                  <span class="rank-info">
+                    <span class="rank-name">{{ game.name }}</span>
+                    <span v-if="game.summary" class="rank-summary">{{ game.summary }}</span>
+                  </span>
+                  <span class="rank-play-btn">玩一玩</span>
                 </button>
               </div>
             </div>
           </div>
         </section>
 
-        <!-- 分类精选（顶部 tabs 未切换时仅作为首页下方补充展示） -->
-        <section v-if="categoryTabs.length" class="module-section">
+        <!-- 分类精选（抖音网页版小游戏首页不展示该模块） -->
+        <section v-if="false && categoryTabs.length" class="module-section">
           <div class="module-head">
             <h2 class="module-title">分类精选</h2>
             <button
@@ -616,8 +743,8 @@ onBeforeUnmount(() => {
           </div>
         </section>
 
-        <!-- 福利聚集地 -->
-        <section v-if="welfareList.length" class="module-section">
+        <!-- 福利聚集地（抖音网页版小游戏首页不展示该模块） -->
+        <section v-if="false && welfareList.length" class="module-section">
           <div class="module-head">
             <h2 class="module-title">福利聚集地</h2>
           </div>
@@ -763,14 +890,29 @@ onBeforeUnmount(() => {
 .game-top-tabs {
   flex: 0 0 auto;
   padding: 0 30px;
-  border-bottom: 1px solid var(--color-line-l1);
+}
+
+.game-top-tabs :deep(.channel-tabs) {
+  gap: 30px;
+  padding-bottom: 20px;
+}
+
+.game-top-tabs :deep(.channel-tab) {
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.game-top-tabs :deep(.channel-tab.active::after) {
+  bottom: 4px;
+  transform: translate(-50%, 0);
 }
 
 .game-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px 30px 40px;
+  padding: 0 30px 81px;
   box-sizing: border-box;
   scrollbar-gutter: stable;
 }
@@ -793,8 +935,7 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.game-error button,
-.load-more-row button {
+.game-error button {
   border: 1px solid var(--color-line-l2);
   background: var(--color-secondary-default);
   color: var(--color-text-t1);
@@ -808,11 +949,12 @@ onBeforeUnmount(() => {
 /* Hero */
 .hero-card {
   position: relative;
-  height: clamp(300px, 40vh, 560px);
-  border-radius: 12px;
+  width: 100%;
+  height: 431px;
+  border-radius: 16px;
   overflow: hidden;
   background: #24201b;
-  margin-bottom: 22px;
+  margin-bottom: 0;
 }
 
 .hero-backdrop {
@@ -837,7 +979,8 @@ onBeforeUnmount(() => {
   top: 0;
   bottom: 0;
   transform: translateX(-50%);
-  width: min(55%, 1000px);
+  width: 70.2%;
+  max-width: 1005px;
   height: 100%;
   overflow: hidden;
   background: #0f1015;
@@ -853,13 +996,15 @@ onBeforeUnmount(() => {
 
 .hero-corner-tag {
   position: absolute;
-  top: 16px;
-  left: 18px;
+  top: 8px;
+  left: 12px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: rgba(63, 99, 206, 0.82);
   color: #fff;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
-  line-height: 22px;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+  line-height: 26px;
 }
 
 .hero-mute {
@@ -888,13 +1033,12 @@ onBeforeUnmount(() => {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 96px;
-  padding: 0 20px;
+  height: 120px;
+  padding: 30px 28px 28px;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 18px;
   box-sizing: border-box;
   pointer-events: none;
 }
@@ -908,19 +1052,19 @@ onBeforeUnmount(() => {
 }
 
 .hero-game-icon {
-  width: 54px;
-  height: 54px;
-  border-radius: 12px;
+  width: 60px;
+  height: 60px;
+  border-radius: 8px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.16);
   flex: 0 0 auto;
 }
 
 .hero-game-name {
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
   color: #fff;
-  line-height: 26px;
+  line-height: 32px;
 }
 
 .hero-game-summary {
@@ -936,12 +1080,13 @@ onBeforeUnmount(() => {
 .hero-play-btn {
   pointer-events: auto;
   flex: 0 0 auto;
-  height: 36px;
-  min-width: 92px;
-  padding: 0 20px;
+  height: 44px;
+  width: 128px;
+  min-width: 128px;
+  padding: 0;
   border: 0;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.16);
   color: #fff;
   font-size: 14px;
   font-weight: 600;
@@ -957,14 +1102,15 @@ onBeforeUnmount(() => {
 
 /* Modules */
 .module-section {
-  margin-bottom: 26px;
+  margin-bottom: 0;
 }
 
 .module-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 12px;
+  padding: 36px 0 16px;
+  margin-bottom: 0;
 }
 
 .module-title {
@@ -999,21 +1145,21 @@ onBeforeUnmount(() => {
 
 .game-list-grid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px 16px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .new-game-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px 16px;
+  gap: 20px;
 }
 
 .game-row-card {
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--color-secondary-default);
-  padding: 14px 14px;
+  padding: 20px;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1022,7 +1168,7 @@ onBeforeUnmount(() => {
   color: inherit;
   font-family: inherit;
   min-width: 0;
-  min-height: 92px;
+  height: 110px;
   box-sizing: border-box;
   transition: background 0.18s ease;
 }
@@ -1032,9 +1178,9 @@ onBeforeUnmount(() => {
 }
 
 .game-row-icon {
-  width: 58px;
-  height: 58px;
-  border-radius: 12px;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
   object-fit: cover;
   flex: 0 0 auto;
   background: var(--color-bg-b2);
@@ -1045,19 +1191,27 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
+.game-row-title-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .game-row-name {
-  font-size: 15px;
-  line-height: 21px;
-  font-weight: 500;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
   color: var(--color-text-t1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  min-width: 0;
 }
 
 .game-row-players {
   font-size: 12px;
-  line-height: 17px;
+  line-height: 18px;
   color: var(--color-text-t3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1065,20 +1219,29 @@ onBeforeUnmount(() => {
 }
 
 .game-tag {
-  display: inline-block;
-  margin-top: 3px;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
   padding: 1px 6px;
-  border-radius: 3px;
-  background: var(--color-bg-b2);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--color-text-t1) 10%, transparent);
   color: var(--color-text-t3);
   font-size: 11px;
   line-height: 16px;
 }
 
+.game-row-title-line .game-tag {
+  margin-top: 0;
+}
+
+.game-row-info > .game-tag {
+  margin-top: 3px;
+}
+
 .game-row-summary {
-  margin-top: 2px;
+  margin-top: 4px;
   font-size: 12px;
-  line-height: 17px;
+  line-height: 20px;
   color: var(--color-text-t3);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1087,14 +1250,15 @@ onBeforeUnmount(() => {
 
 .game-row-play-btn {
   flex: 0 0 auto;
+  width: 68px;
   height: 32px;
-  padding: 0 14px;
-  border-radius: 6px;
+  padding: 0;
+  border-radius: 8px;
   border: 0;
-  background: var(--color-secondary-default);
+  background: color-mix(in srgb, var(--color-text-t1) 7%, transparent);
   color: var(--color-text-t1);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1103,68 +1267,65 @@ onBeforeUnmount(() => {
 }
 
 .game-row-card:hover .game-row-play-btn {
-  background: var(--color-secondary-hover);
+  background: color-mix(in srgb, var(--color-text-t1) 13%, transparent);
 }
 
 .new-card {
-  padding: 14px 14px;
+  padding: 20px;
   gap: 12px;
 }
 
 .new-card .game-row-icon {
-  width: 58px;
-  height: 58px;
-  border-radius: 12px;
+  width: 64px;
+  height: 64px;
+  border-radius: 10px;
 }
 
 .new-card .game-row-play-btn {
+  width: 68px;
   height: 32px;
-  padding: 0 14px;
+  padding: 0;
 }
 
 /* Ranking */
 .rank-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .rank-column {
-  border-radius: 8px;
-  padding: 12px 12px 10px;
+  border-radius: 12px;
+  padding: 20px;
   min-width: 0;
-  border: 1px solid var(--color-line-l1);
+  border: 0;
+  background: color-mix(in srgb, var(--color-text-t1) 4%, transparent);
 }
 
-.rank-column.hot {
-  background: linear-gradient(160deg, #31263e 0%, #25202e 52%, #2c2320 100%);
-}
-
-.rank-column.best {
-  background: linear-gradient(160deg, #25344a 0%, #1e2838 52%, #2b2a22 100%);
-}
-
+.rank-column.hot,
+.rank-column.best,
 .rank-column.new {
-  background: linear-gradient(160deg, #1f3a42 0%, #1d2c35 52%, #29243a 100%);
+  background: color-mix(in srgb, var(--color-text-t1) 4%, transparent);
 }
 
 .rank-column-head {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 4px 10px;
-  font-size: 15px;
+  gap: 8px;
+  padding: 0 0 16px;
+  font-size: 16px;
+  line-height: 24px;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text-t1);
 }
 
 .rank-crown {
   display: inline-flex;
-  color: #ffcc66;
+  color: #42c7b8;
 }
 
 .rank-column.best .rank-crown {
-  color: #9dd0ff;
+  color: #ffcc66;
 }
 
 .rank-column.new .rank-crown {
@@ -1174,22 +1335,24 @@ onBeforeUnmount(() => {
 .rank-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
 }
 
 .rank-item {
   border: 0;
   background: transparent;
-  border-radius: 5px;
-  padding: 6px 4px;
+  border-radius: 12px;
+  padding: 12px 0;
+  height: 72px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 0;
   cursor: pointer;
   text-align: left;
   color: inherit;
   font-family: inherit;
   min-width: 0;
+  box-sizing: border-box;
 }
 
 .rank-item:hover {
@@ -1197,16 +1360,19 @@ onBeforeUnmount(() => {
 }
 
 .rank-index {
-  width: 16px;
+  width: 32px;
+  height: 32px;
+  line-height: 32px;
+  margin-right: 8px;
   flex: 0 0 auto;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text-t4);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-t3);
   text-align: center;
 }
 
 .rank-index.top1 {
-  color: #ff5b6e;
+  color: #ff6200;
 }
 
 .rank-index.top2 {
@@ -1214,21 +1380,31 @@ onBeforeUnmount(() => {
 }
 
 .rank-index.top3 {
-  color: #ffd166;
+  color: #d9a04a;
 }
 
 .rank-item img {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
   object-fit: cover;
   flex: 0 0 auto;
 }
 
+.rank-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin: 0 20px 0 16px;
+}
+
 .rank-name {
-  flex: 0 0 auto;
-  max-width: 96px;
-  font-size: 13px;
+  max-width: 100%;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
   color: var(--color-text-t1);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1236,29 +1412,49 @@ onBeforeUnmount(() => {
 }
 
 .rank-summary {
-  flex: 1;
-  min-width: 0;
-  font-size: 11px;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 20px;
   color: var(--color-text-t3);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.rank-play-btn {
+  flex: 0 0 auto;
+  width: 68px;
+  height: 28px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-text-t1) 7%, transparent);
+  color: var(--color-text-t1);
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background 0.16s ease;
+}
+
+.rank-item:hover .rank-play-btn {
+  background: color-mix(in srgb, var(--color-text-t1) 13%, transparent);
+}
+
 .rank-column .rank-item:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--color-text-t1) 4%, transparent);
 }
 
 .rank-column .rank-index:not(.top1):not(.top2):not(.top3) {
-  color: rgba(255, 255, 255, 0.38);
+  color: var(--color-text-t3);
 }
 
 .rank-column .rank-name {
-  color: rgba(255, 255, 255, 0.88);
+  color: var(--color-text-t1);
 }
 
 .rank-column .rank-summary {
-  color: rgba(255, 255, 255, 0.36);
+  color: var(--color-text-t3);
 }
 
 /* 分类精选 */
@@ -1395,10 +1591,7 @@ onBeforeUnmount(() => {
 
 /* 分类结果 */
 .category-result-head {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin-bottom: 14px;
+  display: none;
 }
 
 .category-result-head h2 {
@@ -1414,8 +1607,8 @@ onBeforeUnmount(() => {
 
 .game-grid-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 14px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
 }
 
 .category-loading,
@@ -1428,10 +1621,17 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.load-more-row {
+.category-load-more {
   display: flex;
   justify-content: center;
-  padding: 20px 0 6px;
+  padding: 18px 0 6px;
+}
+
+.category-end {
+  padding: 18px 0 6px;
+  text-align: center;
+  color: var(--color-text-t3);
+  font-size: 12px;
 }
 
 /* Client modal */
@@ -1706,12 +1906,8 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -8px);
 }
 
-@media (max-width: 1800px) {
-  .game-list-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 @media (max-width: 1320px) {
-  .game-list-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .game-list-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .new-game-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .welfare-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
