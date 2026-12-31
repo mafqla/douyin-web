@@ -117,6 +117,8 @@ declare module 'vue' {
     SidebarFolderPlaylist: typeof import('./src/components/video-components/video-sidebar/sidebar-folder-playlist.vue')['default']
     SidebarMixPlaylist: typeof import('./src/components/video-components/video-sidebar/sidebar-mix-playlist.vue')['default']
     SidebarRelatedVideo: typeof import('./src/components/video-components/video-sidebar/sidebar-related-video.vue')['default']
+    SidebarSeriesAi: typeof import('./src/components/video-components/video-sidebar/sidebar-series-ai.vue')['default']
+    SidebarSeriesPlaylist: typeof import('./src/components/video-components/video-sidebar/sidebar-series-playlist.vue')['default']
     SideItem: typeof import('./src/components/video-components/video-side-list/side-item.vue')['default']
     SplitButtonGroup: typeof import('./src/components/ui/button/split-button-group.vue')['default']
     StartGroupChat: typeof import('./src/components/header/message-box/start-group-chat.vue')['default']

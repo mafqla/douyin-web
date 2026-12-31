@@ -167,9 +167,20 @@ const navMenuList = computed<MenuItem[]>(() => {
     }))
 })
 
+// 当前页面所属的可刷新侧边栏入口
+const refreshableMenuPath = computed(() => {
+  const path = currentRoute.path
+  if (path === '/') return '/'
+  if (path === '/live' || path.startsWith('/categorynew/')) return '/live'
+  if (path === '/vs' || path.startsWith('/vschannel/')) return '/vs'
+  if (path === '/series') return '/series'
+  if (path === '/microgame' || path === '/channel/300205') return '/microgame'
+  return ''
+})
+
 // 当前激活的菜单ID
 const activeMenuId = computed(() => {
-  const currentPath = currentRoute.path
+  const currentPath = refreshableMenuPath.value || currentRoute.path
   const matchedIndex = navMenuList.value.findIndex((menu) => {
     const firstSegment = `/${currentPath.split('/')[1]}`
     const twoSegments = `/${currentPath.split('/').slice(1, 3).join('/')}`
@@ -184,9 +195,6 @@ const activeMenuId = computed(() => {
 
 // 是否在搜索页面
 const isSearchPage = computed(() => currentRoute.path.includes('search'))
-
-// 是否在推荐页面
-const isRecommendPage = computed(() => currentRoute.path === '/')
 
 // 判断是否显示分组分隔线
 const shouldShowDivider = (index: number): boolean => {
@@ -223,7 +231,7 @@ const handleRefreshClick = (event: Event) => {
   if (isRefreshing.value) return
 
   isRefreshing.value = true
-  videosControl.refreshRecommend()
+  videosControl.refreshPage()
 
   // 1.5秒后恢复按钮状态
   setTimeout(() => {
@@ -241,11 +249,10 @@ const handleMenuMouseLeave = () => {
   hoveredMenuPath.value = null
 }
 
-// 判断是否显示刷新按钮
+// 判断是否显示刷新按钮：当前频道的侧边栏入口触碰时显示
 const shouldShowRefreshBtn = (menu: MenuItem): boolean => {
   return (
-    menu.path === '/' &&
-    isRecommendPage.value &&
+    refreshableMenuPath.value === menu.path &&
     hoveredMenuPath.value === menu.path
   )
 }

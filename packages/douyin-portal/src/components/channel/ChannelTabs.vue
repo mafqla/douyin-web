@@ -44,9 +44,11 @@ const select = (value: string | number) => {
 .channel-tabs {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 32px;
   flex-wrap: nowrap;
   overflow-x: auto;
+  padding-bottom: 12px;
+  box-sizing: content-box;
   scrollbar-width: none;
 }
 
@@ -59,13 +61,16 @@ const select = (value: string | number) => {
   flex: 0 0 auto;
   border: 0;
   background: transparent;
-  padding: 0 0 12px;
-  color: var(--color-text-t3);
-  font-size: 15px;
-  line-height: 22px;
+  padding: 0;
+  height: 24px;
+  color: var(--color-text-t2);
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Regular', sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
   cursor: pointer;
   transition: color 0.18s ease;
-  font-family: inherit;
+  white-space: nowrap;
 }
 
 .channel-tab:hover {
@@ -74,6 +79,7 @@ const select = (value: string | number) => {
 
 .channel-tab.active {
   color: var(--color-text-t1);
+  font-family: 'PingFang SC', 'DFPKingGothicGB-Medium', sans-serif;
   font-weight: 600;
 }
 
@@ -82,19 +88,24 @@ const select = (value: string | number) => {
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 24px;
+  width: 16px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: 0;
   background: #fe2c55;
-  transform: translateX(-50%);
+  transform: translate(-50%, 9px);
 }
 
 .channel-tabs.small {
-  gap: 20px;
+  gap: 24px;
 }
 
 .channel-tabs.small .channel-tab {
+  height: 22px;
   font-size: 14px;
-  padding-bottom: 8px;
+  line-height: 22px;
+}
+
+.channel-tabs.small .channel-tab.active::after {
+  transform: translate(-50%, 7px);
 }
 </style>

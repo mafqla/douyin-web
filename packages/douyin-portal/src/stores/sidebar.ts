@@ -13,6 +13,8 @@ export type SidebarTabType =
   | 'comment'
   | 'collection'
   | 'related'
+  | 'drama'
+  | 'ai'
 
 /**
  * 侧边栏状态管理
@@ -24,6 +26,13 @@ export const useSidebarStore = defineStore('sidebar', () => {
 
   // 当前播放的合集信息（用于显示合集 tab）
   const currentMix = ref<IMixDetailInfo | null>(null)
+
+  // 当前打开的短剧信息（用于侧栏短剧/ AI tab）
+  const currentSeries = ref<Record<string, any> | null>(null)
+  const dramaVideoList = shallowRef<IAwemeInfo[]>([])
+  const dramaCursor = ref(0)
+  const dramaHasMore = ref(false)
+  const isLoadingMoreDrama = ref(false)
 
   // 作者合集列表（按 sec_uid 隔离，避免多个 SwiperPlayer 侧栏并发请求互相覆盖）
   const userMixMap = ref<Record<string, IMixInfo[]>>({})
@@ -83,6 +92,8 @@ export const useSidebarStore = defineStore('sidebar', () => {
         return relatedVideoList.value
       case 'collection':
         return collectionVideoList.value
+      case 'drama':
+        return dramaVideoList.value
       default:
         return []
     }
@@ -113,6 +124,69 @@ export const useSidebarStore = defineStore('sidebar', () => {
   const clearMix = () => {
     currentMix.value = null
     collectionVideoList.value = []
+  }
+
+  // 设置短剧侧栏数据（短剧信息与剧集列表）
+  const setSeriesSidebar = (payload: {
+    seriesInfo: Record<string, any> | null
+    videos: IAwemeInfo[]
+    cursor: number
+    hasMore: boolean
+  }) => {
+    currentSeries.value = payload.seriesInfo
+    dramaVideoList.value = Array.isArray(payload.videos)
+      ? [...payload.videos]
+      : []
+    dramaCursor.value = Number(payload.cursor || 0)
+    dramaHasMore.value = !!payload.hasMore
+  }
+
+  // 清除短剧侧栏数据
+  const clearSeriesSidebar = () => {
+    currentSeries.value = null
+    dramaVideoList.value = []
+    dramaCursor.value = 0
+    dramaHasMore.value = false
+    isLoadingMoreDrama.value = false
+    if (activeTab.value === 'drama' || activeTab.value === 'ai') {
+      activeTab.value = 'comment'
+    }
+  }
+
+  // 短剧侧栏滚动加载更多剧集
+  const loadMoreSeriesVideos = async (): Promise<boolean> => {
+    if (!dramaHasMore.value || isLoadingMoreDrama.value) return false
+    const seriesId = String(currentSeries.value?.series_id || '')
+    if (!seriesId) return false
+    isLoadingMoreDrama.value = true
+    try {
+      const res: any = await apis.getSeriesAweme(seriesId, dramaCursor.value, 20, {
+        pull_type: 2,
+        source: 'playlet_homepage_hot'
+      })
+      const data =
+        res?.data && typeof res.data === 'object' && !res?.aweme_list
+          ? res.data
+          : res || {}
+      const list: IAwemeInfo[] = Array.isArray(data?.aweme_list)
+        ? data.aweme_list
+        : []
+      if (list.length === 0) {
+        dramaHasMore.value = false
+        return false
+      }
+      const existing = new Set(dramaVideoList.value.map((item) => item.aweme_id))
+      const add = list.filter((item) => item?.aweme_id && !existing.has(item.aweme_id))
+      dramaVideoList.value = [...dramaVideoList.value, ...add]
+      dramaCursor.value = Number(data?.max_cursor ?? dramaCursor.value + list.length)
+      dramaHasMore.value = !!data?.has_more
+      return add.length > 0
+    } catch (error) {
+      console.warn('加载更多短剧剧集失败:', error)
+      return false
+    } finally {
+      isLoadingMoreDrama.value = false
+    }
   }
 
   /**
@@ -278,6 +352,14 @@ export const useSidebarStore = defineStore('sidebar', () => {
   return {
     currentFolder,
     currentMix,
+    currentSeries,
+    dramaVideoList,
+    dramaCursor,
+    dramaHasMore,
+    isLoadingMoreDrama,
+    setSeriesSidebar,
+    clearSeriesSidebar,
+    loadMoreSeriesVideos,
     userMixMap,
     getUserMixList,
     isLoadingMix,

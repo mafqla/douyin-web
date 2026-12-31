@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import TheaterHistoryModal from '@/components/channel/TheaterHistoryModal.vue'
+import { videosCtrolStore } from '@/stores/videos-control'
 import {
   THEATER_CATEGORIES,
   getTheaterChannelKey,
@@ -22,6 +23,7 @@ interface VsSection {
 }
 
 const router = useRouter()
+const control = videosCtrolStore()
 const loading = ref(true)
 const errorMsg = ref('')
 const sectionsMap = ref<Record<number, VsCard[]>>({})
@@ -212,6 +214,17 @@ onMounted(() => {
   loadHistory()
   fetchTheater()
 })
+
+watch(
+  () => control.refreshVersion,
+  (newVal, oldVal) => {
+    if (oldVal !== undefined) {
+      hidePreviewNow()
+      scrollRef.value?.scrollTo({ top: 0 })
+      fetchTheater()
+    }
+  }
+)
 
 onBeforeUnmount(() => {
   clearHoverTimer()

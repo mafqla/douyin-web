@@ -72,11 +72,13 @@ export const videosCtrolStore = defineStore('control', () => {
     stopScroll.value = false
   }
 
-  // 刷新推荐列表（触发重新加载）
-  const refreshRecommend = () => {
-    // 增加刷新版本号，触发列表清空和重新获取
+  // 刷新当前频道页面（推荐、直播、放映厅、短剧、小游戏等）
+  const refreshPage = () => {
     refreshVersion.value++
   }
+
+  // 兼容原有调用：刷新推荐列表
+  const refreshRecommend = refreshPage
 
   return {
     isShowComment,
@@ -95,6 +97,7 @@ export const videosCtrolStore = defineStore('control', () => {
     handlePrev,
     handleNext,
     reset,
-    refreshRecommend
+    refreshRecommend,
+    refreshPage
   }
 })

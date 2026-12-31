@@ -60,6 +60,7 @@ interface PlayerProps {
   marginControls?: boolean
   loop?: boolean
   loopControl?: boolean
+  loopMode?: 'order' | 'reverse' | 'loop'
   awemeId?: string
   duration?: number
   previewTitle?: string
@@ -229,6 +230,11 @@ const playerOptions = ref<IPlayerOptions>({
   claritySwitch: {
     ...(((props.options as any)?.claritySwitch || {}) as Record<string, any>),
     ...(props.bitRates?.length ? { bitRates: props.bitRates } : {})
+  },
+  // 播放模式插件配置（短剧弹框等可指定初始模式）
+  loopPlayback: {
+    ...(((props.options as any)?.loopPlayback || {}) as Record<string, any>),
+    ...(props.loopMode ? { initialMode: props.loopMode } : {})
   },
   // 内置弹幕引擎只负责渲染滚动弹幕，开关/输入/设置界面由 douyinDanmaku 插件接管
   danmu: {

@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
+import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import ChannelTabs, { type ChannelTabItem } from '@/components/channel/ChannelTabs.vue'
+import SidebarModalPlayer from '@/views/sidebar-modal-player.vue'
+import { Loading } from '@/components/common'
 import { formatCount, pickUrl } from '@/utils/channel-format'
+import { useSidebarStore } from '@/stores/sidebar'
+import { videosCtrolStore } from '@/stores/videos-control'
+import { toMediaProxyUrl } from '@/utils/media-proxy'
 
 interface SeriesCard {
   id: string
@@ -24,7 +30,18 @@ interface SeriesCard {
   raw: any
 }
 
+interface SeriesVideoCache {
+  previewUrl: string
+  videos: IAwemeInfo[]
+  cursor: number
+  hasMore: boolean
+  loadingMore: boolean
+}
+
 const router = useRouter()
+const route = useRoute()
+const sidebarStore = useSidebarStore()
+const control = videosCtrolStore()
 
 const tabs: ChannelTabItem[] = [
   { label: '推荐', value: 'recommend' },
@@ -55,6 +72,18 @@ const offset = ref(0)
 const hasMore = ref(true)
 const PAGE_SIZE = 24
 let scrollEl: HTMLElement | null = null
+
+const hoveredCard = ref<SeriesCard | null>(null)
+const hoverPreviewStyle = ref<Record<string, string>>({})
+const hoverPreviewUrl = ref('')
+let hoverShowTimer: ReturnType<typeof setTimeout> | null = null
+let hoverHideTimer: ReturnType<typeof setTimeout> | null = null
+
+const seriesVideoCache = new Map<string, SeriesVideoCache>()
+const modalSeriesId = ref('')
+const modalVideoList = ref<IAwemeInfo[]>([])
+const showModalPlayer = computed(() => Boolean(route.query.modal_id))
+let modalOpening = false
 
 const categoryAlias: Record<string, string[]> = {
   爱情: ['爱情', '甜宠', '恋爱', '暗恋', '心动'],
@@ -185,13 +214,16 @@ const filteredList = computed(() => {
   return list
 })
 
+let feedRequestSeq = 0
+
 async function loadPage(reset = false) {
-  if (loadingMore.value) return
-  if (!reset && !hasMore.value) return
+  if (!reset && (loadingMore.value || !hasMore.value)) return
+  const seq = ++feedRequestSeq
   loadingMore.value = true
   try {
     const currentOffset = reset ? 0 : offset.value
     const res: any = await apis.getSeriesCardFeed(currentOffset, PAGE_SIZE)
+    if (seq !== feedRequestSeq) return
     const cards = res?.card_list || []
     const normalized = (Array.isArray(cards) ? cards : [])
       .map(normalizeCard)
@@ -207,19 +239,220 @@ async function loadPage(reset = false) {
     }
     hasMore.value = !!res?.has_more && normalized.length > 0
   } finally {
-    loadingMore.value = false
+    if (seq === feedRequestSeq) loadingMore.value = false
   }
 }
 
-function openDetail(card: SeriesCard) {
-  if (!card.id) return
-  const query = card.awemeId ? { aweme_id: card.awemeId } : undefined
-  router.push({ path: `/drama/${card.id}`, query })
+function unwrap(res: any) {
+  if (!res) return {}
+  return res?.data && typeof res.data === 'object' && !res?.aweme_list && !res?.series_info
+    ? res.data
+    : res
 }
+
+function getVideoPlayUrl(item: any) {
+  const video = item?.video || {}
+  const raw =
+    pickUrl(video.play_addr_h264) ||
+    pickUrl(video.play_addr) ||
+    pickUrl(video.play_addr_lowbr) ||
+    pickUrl(video.download_addr) ||
+    ''
+  return toMediaProxyUrl(raw)
+}
+
+async function ensureSeriesVideos(seriesId: string): Promise<SeriesVideoCache> {
+  const cached = seriesVideoCache.get(seriesId)
+  if (cached) return cached
+  const res: any = await apis.getSeriesAweme(seriesId, 0, 20, {
+    pull_type: 2,
+    source: 'playlet_homepage_hot'
+  })
+  const data = unwrap(res)
+  const videos: IAwemeInfo[] = Array.isArray(data?.aweme_list)
+    ? data.aweme_list
+    : []
+  const entry: SeriesVideoCache = {
+    previewUrl: getVideoPlayUrl(videos[0]),
+    videos,
+    cursor: Number(data?.max_cursor ?? videos.length),
+    hasMore: !!data?.has_more && videos.length > 0,
+    loadingMore: false
+  }
+  seriesVideoCache.set(seriesId, entry)
+  return entry
+}
+
+function clearHoverTimer() {
+  if (hoverShowTimer) {
+    clearTimeout(hoverShowTimer)
+    hoverShowTimer = null
+  }
+  if (hoverHideTimer) {
+    clearTimeout(hoverHideTimer)
+    hoverHideTimer = null
+  }
+}
+
+function computePreviewStyle(target: HTMLElement) {
+  const rect = target.getBoundingClientRect()
+  const width = Math.round(rect.width)
+  const height = Math.round(rect.height)
+  let left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))
+  let top = rect.top
+  if (top + height > window.innerHeight - 8) {
+    top = Math.max(8, window.innerHeight - height - 8)
+  }
+  return {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${width}px`,
+    height: `${height}px`
+  }
+}
+
+function showCardPreview(card: SeriesCard, event: MouseEvent) {
+  clearHoverTimer()
+  const target = event.currentTarget as HTMLElement | null
+  if (!target) return
+  hoverShowTimer = setTimeout(() => {
+    hoverPreviewStyle.value = computePreviewStyle(target)
+    const cached = seriesVideoCache.get(card.id)
+    hoverPreviewUrl.value = cached?.previewUrl || ''
+    hoveredCard.value = card
+    if (!cached?.previewUrl) {
+      ensureSeriesVideos(card.id)
+        .then((entry) => {
+          if (hoveredCard.value?.id === card.id && entry.previewUrl) {
+            hoverPreviewUrl.value = entry.previewUrl
+          }
+        })
+        .catch(() => {})
+    }
+  }, 120)
+}
+
+function scheduleHidePreview() {
+  if (hoverShowTimer) {
+    clearTimeout(hoverShowTimer)
+    hoverShowTimer = null
+  }
+  if (hoverHideTimer) clearTimeout(hoverHideTimer)
+  hoverHideTimer = setTimeout(() => {
+    hoveredCard.value = null
+    hoverPreviewUrl.value = ''
+  }, 140)
+}
+
+function cancelHoverHide() {
+  if (hoverHideTimer) {
+    clearTimeout(hoverHideTimer)
+    hoverHideTimer = null
+  }
+}
+
+function hidePreviewNow() {
+  clearHoverTimer()
+  hoveredCard.value = null
+  hoverPreviewUrl.value = ''
+}
+
+function onPreviewWheel(event: WheelEvent) {
+  hidePreviewNow()
+  scrollEl?.scrollBy({ top: event.deltaY, left: event.deltaX })
+}
+
+const hoverVideoRef = ref<HTMLVideoElement | null>(null)
+function playHoverVideo() {
+  const video = hoverVideoRef.value
+  if (!video) return
+  video.muted = true
+  const p = video.play()
+  if (p && typeof p.catch === 'function') p.catch(() => {})
+}
+
+async function openWatchModal(card: SeriesCard) {
+  if (modalOpening) return
+  modalOpening = true
+  hidePreviewNow()
+  try {
+    const [entry, detailRes] = await Promise.all([
+      ensureSeriesVideos(card.id),
+      apis.getSeriesDetail(card.id).catch(() => null)
+    ])
+    if (!entry.videos.length) return
+    const detailData = unwrap(detailRes)
+    const firstVideo = entry.videos[0] as any
+    const seriesInfo =
+      (detailData as any)?.series_info || firstVideo?.series_info || card.raw
+    const targetId =
+      card.awemeId && entry.videos.some((item) => item.aweme_id === card.awemeId)
+        ? card.awemeId
+        : entry.videos[0].aweme_id
+    if (!targetId) return
+    modalSeriesId.value = card.id
+    modalVideoList.value = [...entry.videos]
+    sidebarStore.setSeriesSidebar({
+      seriesInfo,
+      videos: entry.videos,
+      cursor: entry.cursor,
+      hasMore: entry.hasMore
+    })
+    sidebarStore.setActiveTab('drama')
+    await router.push({
+      path: '/series',
+      query: { ...route.query, modal_id: targetId }
+    })
+  } catch (error) {
+    console.error('打开短剧播放弹框失败:', error)
+  } finally {
+    modalOpening = false
+  }
+}
+
+async function handleModalLoadMore() {
+  if (!modalSeriesId.value) return
+  await sidebarStore.loadMoreSeriesVideos()
+  if (sidebarStore.dramaVideoList.length) {
+    modalVideoList.value = [...sidebarStore.dramaVideoList]
+  }
+}
+
+function handleModalClose() {
+  hidePreviewNow()
+  sidebarStore.clearSeriesSidebar()
+  modalSeriesId.value = ''
+  modalVideoList.value = []
+}
+
+watch(
+  () => sidebarStore.dramaVideoList,
+  (list) => {
+    if (modalSeriesId.value && showModalPlayer.value && list.length) {
+      modalVideoList.value = [...list]
+    }
+  }
+)
+
+watch(
+  () => route.query.modal_id,
+  () => {
+    if (!showModalPlayer.value) {
+      sidebarStore.clearSeriesSidebar()
+      modalSeriesId.value = ''
+      modalVideoList.value = []
+      return
+    }
+    if (modalSeriesId.value && sidebarStore.dramaVideoList.length) {
+      modalVideoList.value = [...sidebarStore.dramaVideoList]
+    }
+  }
+)
 
 function onSeriesScroll(e: Event) {
   const el = e.target as HTMLElement
   scrollEl = el
+  hidePreviewNow()
   if (el.scrollHeight - el.scrollTop - el.clientHeight < 260) {
     loadPage(false).catch(() => {})
   }
@@ -233,17 +466,23 @@ async function handleTabChange() {
   }
 }
 
+let initRunSeq = 0
+
 async function init() {
+  const runSeq = ++initRunSeq
   loading.value = true
   errorMsg.value = ''
   try {
     await loadPage(true)
+    if (runSeq !== initRunSeq) return
     await handleTabChange()
+    if (runSeq !== initRunSeq) return
     if (!seriesList.value.length) errorMsg.value = '暂时没有获取到短剧内容，请稍后重试'
   } catch (e: any) {
+    if (runSeq !== initRunSeq) return
     errorMsg.value = e?.message || '短剧加载失败，请稍后重试'
   } finally {
-    loading.value = false
+    if (runSeq === initRunSeq) loading.value = false
   }
 }
 
@@ -255,6 +494,21 @@ watch(activeTab, () => {
 })
 
 onMounted(init)
+
+watch(
+  () => control.refreshVersion,
+  (newVal, oldVal) => {
+    if (oldVal !== undefined) {
+      hidePreviewNow()
+      if (scrollEl) scrollEl.scrollTop = 0
+      init()
+    }
+  }
+)
+
+onBeforeUnmount(() => {
+  clearHoverTimer()
+})
 </script>
 
 <template>
@@ -275,7 +529,9 @@ onMounted(init)
             :key="card.id"
             type="button"
             class="series-card"
-            @click="openDetail(card)"
+            @mouseenter="showCardPreview(card, $event)"
+            @mouseleave="scheduleHidePreview"
+            @click="openWatchModal(card)"
           >
             <div class="series-cover-wrap">
               <img class="series-cover" :src="card.cover" :alt="card.name" loading="lazy" />
@@ -286,21 +542,16 @@ onMounted(init)
                 </svg>
                 {{ card.playCount }}
               </span>
-              <div class="series-hover-mask">
-                <span class="series-play-icon">
-                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor">
-                    <path d="M8 5.5v13l11-6.5-11-6.5z" />
-                  </svg>
-                </span>
-              </div>
             </div>
-            <div class="series-card-title">{{ card.name }}</div>
-            <div class="series-card-meta">
-              <span class="series-tag">{{ card.displayTag }}</span>
-              <template v-if="card.statusDesc">
-                <span class="meta-dot">·</span>
-                <span>{{ card.statusDesc }}</span>
-              </template>
+            <div class="series-card-info">
+              <div class="series-card-title">{{ card.name }}</div>
+              <div class="series-card-meta">
+                <span class="series-tag">{{ card.displayTag }}</span>
+                <template v-if="card.statusDesc">
+                  <span class="meta-dot">·</span>
+                  <span>{{ card.statusDesc.replace(/全$/, '') }}</span>
+                </template>
+              </div>
             </div>
           </button>
         </div>
@@ -310,7 +561,7 @@ onMounted(init)
         </div>
 
         <div class="series-load-footer">
-          <span v-if="loadingMore">加载中...</span>
+          <Loading :show="loadingMore" />
         </div>
       </template>
 
@@ -319,6 +570,67 @@ onMounted(init)
         <button type="button" @click="init">重新加载</button>
       </div>
     </div>
+
+    <Teleport to="body">
+      <div
+        v-if="hoveredCard"
+        class="series-hover-preview"
+        :style="hoverPreviewStyle"
+        @mouseenter="cancelHoverHide"
+        @mouseleave="scheduleHidePreview"
+        @wheel.prevent="onPreviewWheel"
+        @click="openWatchModal(hoveredCard)"
+      >
+        <div class="series-preview-media">
+          <video
+            v-if="hoverPreviewUrl"
+            ref="hoverVideoRef"
+            :key="`preview-${hoveredCard.id}-${hoverPreviewUrl}`"
+            class="series-preview-video"
+            :src="hoverPreviewUrl"
+            :poster="hoveredCard.cover"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            @loadeddata="playHoverVideo"
+            @canplay="playHoverVideo"
+          ></video>
+          <img
+            v-else
+            class="series-preview-poster"
+            :src="hoveredCard.cover"
+            :alt="hoveredCard.name"
+          />
+        </div>
+        <div class="series-preview-body">
+          <div class="series-preview-title">{{ hoveredCard.name }}</div>
+          <div class="series-preview-meta">
+            <span>{{ hoveredCard.displayTag }}</span>
+            <template v-if="hoveredCard.statusDesc">
+              <span class="dot">·</span>
+              <span>{{ hoveredCard.statusDesc }}</span>
+            </template>
+          </div>
+          <button
+            type="button"
+            class="series-preview-watch"
+            @click.stop="openWatchModal(hoveredCard)"
+          >
+            去观看
+          </button>
+        </div>
+      </div>
+    </Teleport>
+
+    <SidebarModalPlayer
+      v-if="showModalPlayer && modalVideoList.length"
+      :videoList="modalVideoList"
+      :seriesMode="true"
+      @close="handleModalClose"
+      @loadMore="handleModalLoadMore"
+    />
   </div>
 </template>
 
@@ -335,14 +647,14 @@ onMounted(init)
 
 .series-top-tabs {
   flex: 0 0 auto;
-  padding: 14px 28px 0;
+  padding: 0 16px;
 }
 
 .series-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 10px 28px 30px;
+  padding: 16px 16px 30px;
   box-sizing: border-box;
   scrollbar-gutter: stable;
 }
@@ -356,26 +668,30 @@ onMounted(init)
 
 .series-grid {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 22px 18px;
 }
 
 .series-card {
   border: 0;
   padding: 0;
-  background: transparent;
+  background: #252632;
   color: inherit;
   text-align: left;
   cursor: pointer;
   min-width: 0;
   font-family: inherit;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .series-cover-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 2 / 3;
-  border-radius: 5px;
+  aspect-ratio: 1 / 1.42;
+  border-radius: 0;
   overflow: hidden;
   background: var(--color-bg-b2);
 }
@@ -397,22 +713,29 @@ onMounted(init)
   left: 0;
   right: 0;
   bottom: 0;
-  height: 30%;
-  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.55));
+  height: 26%;
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.45));
   pointer-events: none;
 }
 
 .series-play-count {
   position: absolute;
-  left: 8px;
-  bottom: 7px;
+  left: 12px;
+  bottom: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  line-height: 16px;
+  gap: 4px;
+  font-size: clamp(13px, calc(0.714286vw + 2.5px), 17px);
+  font-weight: 600;
+  line-height: 1.25;
   color: #fff;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.series-play-count svg {
+  width: 1em;
+  height: 1em;
+  flex: 0 0 auto;
 }
 
 .series-hover-mask {
@@ -444,42 +767,56 @@ onMounted(init)
   box-sizing: border-box;
 }
 
+.series-card-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, calc(0.714286vw + 4px), 18px) 16px 16px;
+  box-sizing: border-box;
+  background: #252632;
+}
+
 .series-card-title {
-  margin-top: 7px;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-text-t1);
+  margin-top: 0;
+  font-size: clamp(14px, calc(0.535714vw + 7px), 18px);
+  line-height: 1.35;
+  font-weight: 500;
+  color: #fff;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .series-card-meta {
-  margin-top: 2px;
+  margin-top: 6px;
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 17px;
-  color: var(--color-text-t4);
+  gap: 5px;
+  font-size: clamp(11px, calc(0.357143vw + 6px), 13px);
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.5);
   overflow: hidden;
   white-space: nowrap;
 }
 
 .series-tag {
-  max-width: 88px;
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .series-load-footer {
-  height: 40px;
+  min-height: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  color: var(--color-text-t4);
+  padding-top: 8px;
+}
+
+.series-load-footer :deep(.loading) {
+  margin-top: 0;
+  padding-bottom: 16px;
 }
 
 .series-empty,
@@ -506,13 +843,94 @@ onMounted(init)
   font-family: inherit;
 }
 
-@media (max-width: 1500px) {
-  .series-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+/* 短剧卡片悬浮预览 */
+.series-hover-preview {
+  position: fixed;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  background: #252632;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.series-preview-media {
+  width: 100%;
+  flex: 0 0 auto;
+  aspect-ratio: 1 / 1;
+  background: #000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.series-preview-video,
+.series-preview-poster {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  background: #000;
+}
+
+.series-preview-body {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px 12px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #252632;
+  overflow: hidden;
+}
+
+.series-preview-title {
+  font-size: clamp(12px, calc(0.446429vw + 5.94px), 17px);
+  line-height: 1.4;
+  font-weight: 600;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.series-preview-meta {
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(10px, calc(0.267857vw + 5.56px), 12px);
+  line-height: 1.5;
+  color: #a1a3ad;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.series-preview-watch {
+  margin-top: auto;
+  width: 100%;
+  height: clamp(34px, calc(1.25vw + 15px), 46px);
+  border: 0;
+  border-radius: 7px;
+  background: #fe2c55;
+  color: #fff;
+  font-size: clamp(12px, calc(0.267857vw + 8.56px), 15px);
+  font-weight: 500;
+  line-height: clamp(34px, calc(1.25vw + 15px), 46px);
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.series-preview-watch:hover {
+  background: #f2244d;
 }
 
 @media (max-width: 1100px) {
-  .series-top-tabs { padding: 12px 20px 0; }
-  .series-scroll { padding: 8px 20px 28px; }
+  .series-top-tabs { padding: 0 20px; }
+  .series-scroll { padding: 16px 20px 28px; }
   .series-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 

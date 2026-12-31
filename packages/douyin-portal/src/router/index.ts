@@ -30,7 +30,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/live-room.vue')
   },
   {
-    path: '/drama/:id',
+    path: '/series/:id',
     name: 'drama-detail',
     component: () => import('@/views/series-detail.vue')
   },

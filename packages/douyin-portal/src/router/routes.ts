@@ -65,7 +65,7 @@ export const menuRoutes: MenuRoute[] = [
     meta: { title: '放映厅', icon: '-288', group: 3 }
   },
   {
-    path: '/drama',
+    path: '/series',
     name: 'drama',
     component: () => import('@/views/series.vue'),
     meta: { title: '短剧', icon: '-960', group: 3 }

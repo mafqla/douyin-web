@@ -2,15 +2,20 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
+import ChannelTabs, { type ChannelTabItem } from '@/components/channel/ChannelTabs.vue'
 import {
+  THEATER_CATEGORIES,
   findTheaterCategoryByChannelKey,
+  getTheaterChannelPath,
   normalizeTheaterCard,
   type TheaterCard,
   type TheaterCategory
 } from '@/utils/theater-format'
+import { videosCtrolStore } from '@/stores/videos-control'
 
 const route = useRoute()
 const router = useRouter()
+const control = videosCtrolStore()
 
 const scrollRef = ref<HTMLElement | null>(null)
 const loading = ref(true)
@@ -30,6 +35,19 @@ let requestSeq = 0
 let loadingMoreLock = false
 
 const gridColumns = computed(() => cards.value)
+const channelTabs: ChannelTabItem[] = THEATER_CATEGORIES.map((item) => ({
+  label: item.title,
+  value: item.key
+}))
+const activeChannelKey = computed(() => category.value?.key || '')
+
+function handleChannelTabChange(value: string | number) {
+  const target = THEATER_CATEGORIES.find((item) => item.key === String(value))
+  if (!target) return
+  const path = getTheaterChannelPath(target)
+  if (path === route.path) return
+  router.push(path)
+}
 
 function detailHref(card: TheaterCard) {
   const id = card.episodeId || card.awemeId || card.id
@@ -260,6 +278,17 @@ watch(
   }
 )
 
+watch(
+  () => control.refreshVersion,
+  (newVal, oldVal) => {
+    if (oldVal !== undefined) {
+      hidePreviewNow()
+      if (scrollRef.value) scrollRef.value.scrollTop = 0
+      retryLoad()
+    }
+  }
+)
+
 onMounted(() => {
   resolveCategory()
   loadFirstPage()
@@ -273,6 +302,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="vsc-page">
+    <div class="vsc-top-tabs">
+      <ChannelTabs
+        :tabs="channelTabs"
+        :modelValue="activeChannelKey"
+        @change="handleChannelTabChange"
+      />
+    </div>
     <div ref="scrollRef" class="vsc-scroll" @scroll.passive="onScroll">
       <div class="vsc-header">
         <h1 class="vsc-title">{{ category?.title || '放映厅' }}</h1>
@@ -373,12 +409,21 @@ onBeforeUnmount(() => {
   overflow: hidden;
   color: var(--color-text-t1);
   background: var(--color-bg-b0);
+  display: flex;
+  flex-direction: column;
+}
+
+.vsc-top-tabs {
+  flex: 0 0 auto;
+  padding: 14px 40px 0;
 }
 
 .vsc-scroll {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+  height: auto;
   overflow-y: auto;
-  padding: 24px 40px 40px;
+  padding: 10px 40px 40px;
   box-sizing: border-box;
   scrollbar-gutter: stable;
 }

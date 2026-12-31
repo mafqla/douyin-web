@@ -16,6 +16,8 @@ const props = defineProps<{
   awemeId?: string
   // 是否为叠加层：只在自己的 props.videoList 内切换，不写路由、不改全局播放索引
   overlay?: boolean
+  // 短剧弹框：隐藏上下切换按钮，默认顺序连播
+  seriesMode?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -29,6 +31,9 @@ const route = useRoute()
 const router = useRouter()
 const control = videosCtrolStore()
 const sidebarStore = useSidebarStore()
+const isSeriesMode = computed(
+  () => Boolean(props.seriesMode) || Boolean(sidebarStore.currentSeries)
+)
 
 // 叠加层内部维护的作品 id（不写路由，避免两层抢同一个 modal_id）
 const localModalId = ref<string | null>(props.awemeId ?? null)
@@ -53,24 +58,25 @@ const overlayVideoList = computed<IAwemeInfo[]>(() =>
 
 // 当前用于切换的列表类型（由 activeTab 决定，但排除 comment）
 const activeListType = computed<
-  'folder' | 'works' | 'related' | 'collection' | 'props'
+  'folder' | 'works' | 'related' | 'collection' | 'drama' | 'props'
 >(() => {
   const tab = sidebarStore.activeTab
   if (
     tab === 'folder' ||
     tab === 'works' ||
     tab === 'related' ||
-    tab === 'collection'
+    tab === 'collection' ||
+    tab === 'drama'
   ) {
     return tab
   }
-  // comment 不是视频列表，使用 props 列表
+  // comment / ai 不是视频列表，使用 props 列表
   return 'props'
 })
 
 // 根据列表类型获取对应的列表
 const getListByType = (
-  type: 'folder' | 'works' | 'related' | 'collection' | 'props'
+  type: 'folder' | 'works' | 'related' | 'collection' | 'drama' | 'props'
 ) => {
   switch (type) {
     case 'folder':
@@ -81,8 +87,12 @@ const getListByType = (
       return sidebarStore.relatedVideoList
     case 'collection':
       return sidebarStore.collectionVideoList
+    case 'drama':
+      return sidebarStore.dramaVideoList
     default:
-      return props.videoList
+      return sidebarStore.currentSeries
+        ? sidebarStore.dramaVideoList
+        : props.videoList
   }
 }
 
@@ -101,12 +111,13 @@ const currentIndexInActiveList = computed(() => {
 
 // 在所有列表中查找当前视频
 const findVideoInAllLists = (awemeId: string): IAwemeInfo | undefined => {
-  // 按优先级查找：当前活动列表 -> 收藏夹 -> 作品 -> 合集 -> 相关推荐 -> props
+  // 按优先级查找：当前活动列表 -> 收藏夹 -> 作品 -> 合集 -> 短剧 -> 相关推荐 -> props
   const lists = [
     activeVideoList.value,
     sidebarStore.folderVideoList,
     sidebarStore.worksVideoList,
     sidebarStore.collectionVideoList,
+    sidebarStore.dramaVideoList,
     sidebarStore.relatedVideoList,
     props.videoList
   ]
@@ -214,9 +225,10 @@ watch(
   () => sidebarStore.activeTab,
   () => {
     if (props.overlay) return
-    // 评论和合集 tab 不处理
+    // 评论、AI 和合集 tab 不处理
     if (
       sidebarStore.activeTab === 'comment' ||
+      sidebarStore.activeTab === 'ai' ||
       sidebarStore.activeTab === 'collection'
     )
       return
@@ -451,9 +463,10 @@ const handleClose = () => {
         <SwiperPlayer
           :awemeInfo="currentAweme"
           :isPlay="true"
-          :showSwiperControl="true"
-          :loop="true"
+          :showSwiperControl="!isSeriesMode"
+          :loop="!isSeriesMode"
           :loop-control="true"
+          :loop-mode="isSeriesMode ? 'order' : undefined"
           class="single-player"
         />
       </div>

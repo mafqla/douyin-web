@@ -7,6 +7,8 @@ import VideoComment from '../video-comment/video-comment.vue'
 import SidebarRelatedVideo from './sidebar-related-video.vue'
 import SidebarFolderPlaylist from './sidebar-folder-playlist.vue'
 import SidebarMixPlaylist from './sidebar-mix-playlist.vue'
+import SidebarSeriesPlaylist from './sidebar-series-playlist.vue'
+import SidebarSeriesAi from './sidebar-series-ai.vue'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import { useSidebarStore, type SidebarTabType } from '@/stores/sidebar'
 
@@ -79,6 +81,9 @@ const folder = computed(() => sidebarStore.currentFolder)
 // 从 store 获取合集信息
 const mix = computed(() => sidebarStore.currentMix)
 
+// 当前是否通过短剧入口打开（显示抖音短剧侧栏 tab）
+const hasSeriesEntry = computed(() => Boolean(sidebarStore.currentSeries))
+
 // 当前作者的合集列表（按 sec_uid 隔离）
 const authorMixList = computed(() =>
   sidebarStore.getUserMixList(props.user_sec_id)
@@ -135,6 +140,14 @@ watch(hasCollectionEntry, (hasEntry) => {
   }
 })
 
+// 短剧数据清理后，避免停留在空的短剧/AI 面板
+watch(hasSeriesEntry, (hasEntry) => {
+  if (!hasEntry && (activeName.value === 'drama' || activeName.value === 'ai')) {
+    activeName.value = 'comment'
+    sidebarStore.setActiveTab('comment')
+  }
+})
+
 // 当有收藏夹信息时，默认切换到收藏夹 tab
 watch(
   folder,
@@ -164,9 +177,9 @@ watch(
       <div class="video-tabs">
         <div class="video-tabs-top">
           <div class="video-tabs-top-content">
-            <div class="video-tabs-bar">
+            <div class="video-tabs-bar" :class="{ 'is-series': hasSeriesEntry }">
               <div
-                v-if="folder"
+                v-if="folder && !hasSeriesEntry"
                 class="video-tabs-title"
                 :class="{ active: activeName === 'folder' }"
                 @click="handleClick('folder')"
@@ -174,29 +187,45 @@ watch(
                 <span class="video-tabs-title-text">收藏夹</span>
               </div>
               <div
-                class="video-tabs-title"
+                class="video-tabs-title tab-works"
                 :class="{ active: activeName === 'works' }"
                 @click="handleClick('works')"
               >
                 <span class="video-tabs-title-text">TA的作品</span>
               </div>
               <div
-                class="video-tabs-title"
+                class="video-tabs-title tab-comment"
                 :class="{ active: activeName === 'comment' }"
                 @click="handleClick('comment')"
               >
                 <span class="video-tabs-title-text">评论</span>
               </div>
               <div
-                class="video-tabs-title"
+                v-if="hasSeriesEntry"
+                class="video-tabs-title tab-ai"
+                :class="{ active: activeName === 'ai' }"
+                @click="handleClick('ai')"
+              >
+                <span class="video-tabs-title-text">AI</span>
+              </div>
+              <div
+                class="video-tabs-title tab-collection"
                 :class="{ active: activeName === 'collection' }"
                 @click="handleClick('collection')"
-                v-if="hasCollectionEntry"
+                v-if="hasCollectionEntry && !hasSeriesEntry"
               >
                 <span class="video-tabs-title-text">合集</span>
               </div>
               <div
-                class="video-tabs-title"
+                v-if="hasSeriesEntry"
+                class="video-tabs-title tab-drama"
+                :class="{ active: activeName === 'drama' }"
+                @click="handleClick('drama')"
+              >
+                <span class="video-tabs-title-text">短剧</span>
+              </div>
+              <div
+                class="video-tabs-title tab-related"
                 :class="{ active: activeName === 'related' }"
                 @click="handleClick('related')"
               >
@@ -248,6 +277,24 @@ watch(
               :aweme_id="props.aweme_id ?? ''"
             />
             <Loading v-else :show="true" />
+          </div>
+          <!-- 短剧 -->
+          <div
+            v-if="hasSeriesEntry"
+            class="video-tabs-content-item drama"
+            v-show="activeName === 'drama'"
+            data-scrollable
+          >
+            <SidebarSeriesPlaylist :aweme_id="props.aweme_id ?? ''" />
+          </div>
+          <!-- AI（短剧侧栏） -->
+          <div
+            v-if="hasSeriesEntry"
+            class="video-tabs-content-item ai"
+            v-show="activeName === 'ai'"
+            data-scrollable
+          >
+            <SidebarSeriesAi />
           </div>
           <!-- 相关推荐 -->
           <div
@@ -352,6 +399,18 @@ watch(
         position: relative;
         white-space: nowrap;
         outline: none;
+        &.is-series {
+          display: flex;
+          align-items: center;
+          .video-tabs-title {
+            flex: 0 0 auto;
+          }
+          .tab-comment { order: 1; }
+          .tab-ai { order: 2; }
+          .tab-works { order: 3; }
+          .tab-drama { order: 4; }
+          .tab-related { order: 5; }
+        }
         &::after {
           content: '';
           height: 0px;
@@ -423,6 +482,11 @@ watch(
           }
           &.collection {
             padding: 0 16px;
+          }
+          &.drama,
+          &.ai {
+            padding: 0;
+            overflow: hidden;
           }
         }
       }

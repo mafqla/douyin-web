@@ -33,17 +33,27 @@ class loopPlayback extends Plugin {
     return {
       position: POSITIONS.CONTROLS_RIGHT,
       index: 9,
-      className: 'xgplayer-loop-playback'
+      className: 'xgplayer-loop-playback',
+      initialMode: '' as PlayMode | ''
     }
   }
 
   constructor(args: IPluginOptions) {
     super(args)
+    const initialMode = (this.config as any)?.initialMode
+    if (
+      initialMode === 'order' ||
+      initialMode === 'reverse' ||
+      initialMode === 'loop'
+    ) {
+      this.mode = initialMode
+    } else {
+      this.mode = currentMode
+    }
   }
 
   afterCreate() {
     this.videoControl = videosCtrolStore()
-    this.mode = currentMode
     this.applyMode()
     // 桌面端：悬停（触碰）即展开弹层，点击触发按钮不再切换；触摸屏无 hover，点击才展开
     if (Util.checkTouchSupport()) {
@@ -221,7 +231,7 @@ class loopPlayback extends Plugin {
   }
 
   render() {
-    const mode = currentMode
+    const mode = this.mode
     return `<xg-icon class="xgplayer-loop-playback" data-mode="${mode}">
       <div class="xgplayer-loop-trigger">
         <span class="xgplayer-loop-icon">${ICONS[mode]}</span>

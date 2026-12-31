@@ -31,6 +31,7 @@ interface SwiperPlayerProps {
   showSwiperControl?: boolean
   loop?: boolean
   loopControl?: boolean
+  loopMode?: 'order' | 'reverse' | 'loop'
 }
 const props = withDefaults(defineProps<SwiperPlayerProps>(), {
   globalVolume: 0,
@@ -239,6 +240,7 @@ const thumbnail = computed(() => {
           :is-play="isPlay"
           :loop="props.loop"
           :loop-control="props.loopControl"
+          :loop-mode="props.loopMode"
           :thumbnail="thumbnail"
           :preview-title="
             (props.awemeInfo as any).preview_title ||

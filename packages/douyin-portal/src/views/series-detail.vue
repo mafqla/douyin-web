@@ -5,6 +5,7 @@ import apis from '@/api/apis'
 import { formatCount, pickUrl } from '@/utils/channel-format'
 import { toMediaProxyUrl } from '@/utils/media-proxy'
 import VideoComment from '@/components/video-components/video-comment/video-comment.vue'
+import RelatedVideoItem from '@/views/video/components/related-video-item.vue'
 
 interface SeriesEpisode {
   awemeId: string
@@ -226,6 +227,15 @@ const seriesHeadline = computed(() => {
   return `短剧 · ${raw || seriesRealName.value || '精彩短剧'}`
 })
 
+const payBadgeText = computed(() => {
+  const info = seriesInfo.value || {}
+  const count = Number(
+    info?.charge_info?.charge_count || info?.charge_info?.unpaid_count || 0
+  )
+  const isCharge = Number(info?.is_charge_series || 0) !== 0 || count > 0
+  return isCharge && count > 0 ? `含${count}集付费` : ''
+})
+
 const subLine = computed(() => {
   const parts: string[] = []
   if (playVv.value > 0) parts.push(`${formatCount(playVv.value)}次播放`)
@@ -251,16 +261,19 @@ function normalizeEpisode(item: any): SeriesEpisode {
   const info = item?.series_info || {}
   const st = info.stats || {}
   const seq = Number(st.current_episode || 0)
-  const name =
+  const fallbackName =
     info.real_name ||
     seriesRealName.value ||
     String(item?.desc || '').replace(/^短剧\s*·\s*/, '') ||
     '精彩短剧'
+  const episodeDesc = String(item?.desc || '')
+    .replace(/^短剧\s*·\s*/, '')
+    .trim()
   const digg = Number(item?.statistics?.digg_count || 0)
   return {
     awemeId: String(item?.aweme_id || ''),
     seq: seq || episodes.value.length + 1,
-    title: `第${seq || episodes.value.length + 1}集：${name}`,
+    title: `第${seq || episodes.value.length + 1}集：${episodeDesc || fallbackName}`,
     cover:
       pickUrl(item?.video?.cover) ||
       pickUrl(item?.video?.origin_cover) ||
@@ -365,7 +378,7 @@ function selectEpisodeByAweme(awemeId: string, updateQuery = true) {
     resetPlayerState()
     syncSeriesStatsFromEpisode(currentEpisode.value)
     if (updateQuery) {
-      router.replace({ path: `/drama/${seriesId.value}`, query: { aweme_id: awemeId } }).catch(() => {})
+      router.replace({ path: `/series/${seriesId.value}`, query: { aweme_id: awemeId } }).catch(() => {})
     }
     nextTick(() => {
       autoScrollActiveEpisode()
@@ -377,7 +390,7 @@ function selectEpisodeByAweme(awemeId: string, updateQuery = true) {
 }
 
 function autoScrollActiveEpisode() {
-  const active = document.querySelector('.sd-episode-row.active') as HTMLElement | null
+  const active = document.querySelector('.sd-episode-list .list-item.is-playing') as HTMLElement | null
   if (active && typeof active.scrollIntoView === 'function') {
     active.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }
@@ -612,7 +625,7 @@ function toggleFollow() {
 }
 
 async function copyShare() {
-  const link = `${window.location.origin}/drama/${seriesId.value}?aweme_id=${currentAwemeId.value}`
+  const link = `${window.location.origin}/series/${seriesId.value}?aweme_id=${currentAwemeId.value}`
   try {
     await navigator.clipboard.writeText(link)
     showToast('已复制链接')
@@ -623,7 +636,7 @@ async function copyShare() {
 
 function goBack() {
   if (window.history.length > 1) router.back()
-  else router.push('/drama')
+  else router.push('/series')
 }
 
 function doSearch() {
@@ -671,7 +684,7 @@ async function switchTab(key: 'comment' | 'ai' | 'works' | 'drama' | 'related') 
 
 function openRelated(item: RelatedSeries) {
   router.push({
-    path: `/drama/${item.id}`,
+    path: `/series/${item.id}`,
     query: item.awemeId ? { aweme_id: item.awemeId } : undefined
   })
 }
@@ -736,7 +749,7 @@ onBeforeUnmount(() => {
       <span>{{ errorMsg }}</span>
       <div class="sd-error-actions">
         <button type="button" @click="initPage">重新加载</button>
-        <button type="button" @click="router.push('/drama')">返回短剧频道</button>
+        <button type="button" @click="router.push('/series')">返回短剧频道</button>
       </div>
     </div>
 
@@ -1001,7 +1014,7 @@ onBeforeUnmount(() => {
           >
             {{ tab.label }}
           </button>
-          <button type="button" class="sd-tab-close" title="关闭" @click="router.push('/drama')">
+          <button type="button" class="sd-tab-close" title="关闭" @click="router.push('/series')">
             <svg viewBox="0 0 24 24" width="17" height="17" fill="none">
               <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
             </svg>
@@ -1012,7 +1025,7 @@ onBeforeUnmount(() => {
         <template v-if="activeTab === 'drama'">
           <div class="sd-series-head">
             <div class="sd-series-title-row">
-              <span class="sd-hot-badge">热播中</span>
+              <span v-if="payBadgeText" class="sd-pay-badge">{{ payBadgeText }}</span>
               <span class="sd-series-title">{{ seriesHeadline }}</span>
               <button
                 type="button"
@@ -1020,8 +1033,8 @@ onBeforeUnmount(() => {
                 :class="{ collected }"
                 @click="toggleCollect"
               >
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor">
-                  <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.2L8 11.5l-3.8 2 .7-4.2-3.1-3 4.3-.6L8 1.8z" />
+                <svg viewBox="0 0 16 16" width="13" height="13" fill="none">
+                  <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.2L8 11.5l-3.8 2 .7-4.2-3.1-3 4.3-.6L8 1.8z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" />
                 </svg>
                 {{ collected ? '已收藏' : '收藏' }}
               </button>
@@ -1029,34 +1042,24 @@ onBeforeUnmount(() => {
             <div v-if="subLine" class="sd-series-sub">{{ subLine }}</div>
           </div>
 
-          <div class="sd-episode-list" @scroll.passive="undefined">
-            <button
-              v-for="ep in episodes"
-              :key="ep.awemeId"
-              type="button"
-              class="sd-episode-row"
-              :class="{ active: ep.awemeId === currentAwemeId }"
-              @click="onEpisodeClick(ep)"
-            >
-              <div class="sd-episode-thumb-wrap">
-                <img class="sd-episode-thumb" :src="ep.cover || posterUrl" :alt="ep.title" loading="lazy" />
-                <span v-if="ep.durationMs" class="sd-duration-badge">{{ formatMs(ep.durationMs) }}</span>
-                <div v-if="ep.awemeId === currentAwemeId" class="sd-playing-mask">
-                  <span class="sd-playing-bars"><i></i><i></i></span>
-                  <span>播放中</span>
-                </div>
-              </div>
-              <div class="sd-episode-info">
-                <div class="sd-episode-title">{{ ep.title }}</div>
-                <div class="sd-episode-like">
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none">
-                    <path d="M12 19.6l-1-.9C6.8 15.1 4.6 13 4.6 10.5 4.6 8.5 6.2 7 8.2 7c1.2 0 2.4.6 3.1 1.6L12 9.5l.7-.9C13.4 7.6 14.6 7 15.8 7c2 0 3.6 1.5 3.6 3.5 0 2.5-2.2 4.6-6.4 8.2l-1 .9z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
-                  </svg>
-                  {{ ep.diggText }}
-                </div>
-              </div>
-            </button>
-            <div v-if="loadingMoreEpisodes" class="sd-list-loading">加载中...</div>
+          <div class="sd-episode-list">
+            <ul class="sd-episode-ul">
+              <RelatedVideoItem
+                v-for="ep in episodes"
+                :key="ep.awemeId"
+                :videoTitle="ep.title"
+                :videoLink="`/series/${seriesId}?aweme_id=${ep.awemeId}`"
+                :thumbnailSrc="ep.cover || posterUrl"
+                :videoDuration="formatMs(ep.durationMs)"
+                :likeCount="ep.diggText"
+                :isPlaying="ep.awemeId === currentAwemeId"
+                :disableLink="true"
+                @click="onEpisodeClick(ep)"
+              />
+            </ul>
+            <div v-if="loadingMoreEpisodes" class="sd-list-loading">
+              <Loading :show="true" />
+            </div>
           </div>
         </template>
 
@@ -1823,15 +1826,15 @@ onBeforeUnmount(() => {
   min-width: 0;
 }
 
-.sd-hot-badge {
+.sd-pay-badge {
   flex: 0 0 auto;
   font-size: 11px;
   line-height: 17px;
   padding: 1px 5px;
   border-radius: 3px;
-  background: #f5c84c;
-  color: #3a2600;
-  font-weight: 600;
+  background: #ffdd99;
+  color: #6b3d00;
+  font-weight: 500;
 }
 
 .sd-series-title {
@@ -1849,9 +1852,9 @@ onBeforeUnmount(() => {
   margin-left: auto;
   flex: 0 0 auto;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 14px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 8px;
   background: #fe2c55;
   color: #fff;
   font-size: 12px;
@@ -1882,8 +1885,19 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 10px 18px;
+  padding: 0 10px 18px;
   box-sizing: border-box;
+  scrollbar-width: none;
+}
+
+.sd-episode-list::-webkit-scrollbar {
+  display: none;
+}
+
+.sd-episode-ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .sd-episode-row {
@@ -1997,12 +2011,17 @@ onBeforeUnmount(() => {
 }
 
 .sd-list-loading {
-  height: 36px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 12px;
   color: var(--color-text-t3);
+}
+
+.sd-list-loading :deep(.loading) {
+  margin-top: 8px;
+  padding-bottom: 12px;
 }
 
 .sd-panel-fill {

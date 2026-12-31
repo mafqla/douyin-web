@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import ChannelTabs, { type ChannelTabItem } from '@/components/channel/ChannelTabs.vue'
 import LivePreviewPlayer from '@/components/video-player/live-preview-player.vue'
+import { videosCtrolStore } from '@/stores/videos-control'
 import { formatCount, getStreamUrls, pickUrl } from '@/utils/channel-format'
 
 interface LiveRoomItem {
@@ -28,6 +29,7 @@ interface PartitionMeta {
 
 const route = useRoute()
 const router = useRouter()
+const control = videosCtrolStore()
 
 const loading = ref(true)
 const loadingMore = ref(false)
@@ -448,6 +450,15 @@ watch(
   }
 )
 
+watch(
+  () => control.refreshVersion,
+  (newVal, oldVal) => {
+    if (oldVal !== undefined) {
+      loadByRoute()
+    }
+  }
+)
+
 onBeforeUnmount(() => {
   requestSeq += 1
 })
@@ -755,46 +766,10 @@ onBeforeUnmount(() => {
 .live-top-tabs {
   flex: 0 0 auto;
   height: 52px;
-  padding: 0 30px;
+  padding: 7px 30px 0;
   box-sizing: border-box;
   display: flex;
   align-items: flex-start;
-}
-
-.live-top-tabs :deep(.channel-tabs) {
-  width: 100%;
-  height: 52px;
-  align-items: flex-start;
-  gap: 32px;
-  padding-top: 7px;
-  box-sizing: border-box;
-}
-
-.live-top-tabs :deep(.channel-tab) {
-  padding: 0;
-  height: 26px;
-  font-size: 16px;
-  line-height: 26px;
-  font-weight: 400;
-  color: var(--color-text-t2);
-  overflow: visible;
-}
-
-.live-top-tabs :deep(.channel-tab:hover),
-.live-top-tabs :deep(.channel-tab.active) {
-  color: var(--color-text-t0);
-}
-
-.live-top-tabs :deep(.channel-tab.active) {
-  font-weight: 700;
-}
-
-.live-top-tabs :deep(.channel-tab.active::after) {
-  bottom: -12px;
-  width: 16px;
-  height: 3px;
-  border-radius: 0;
-  background: #fe2c55;
 }
 
 /* 首页内容区：真实页面 x=182、内容宽 2336（右侧预留滚动条和 20px 边距） */
