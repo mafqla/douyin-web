@@ -154,6 +154,7 @@ export interface ClarityOption {
   value: string // 清晰度值，如 "1080p"
   bitRate?: BitRate // 对应的比特率信息
   url?: string // 播放地址
+  urls?: string[] // 多线路播放地址（直播清晰度切换使用）
 }
 
 /**

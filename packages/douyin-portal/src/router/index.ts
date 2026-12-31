@@ -8,7 +8,20 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     component: layout,
     redirect: '/',
-    children: [...menuRoutes, ...otherRoutes]
+    children: [
+      ...menuRoutes,
+      ...otherRoutes,
+      {
+        path: '/categorynew/:cid',
+        name: 'live-category',
+        component: () => import('@/views/live.vue')
+      }
+    ]
+  },
+  {
+    path: '/live/:roomId',
+    name: 'live-room',
+    component: () => import('@/views/live-room.vue')
   },
   {
     path: '/:pathMatch(.*)*',

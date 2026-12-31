@@ -1,9 +1,9 @@
+import './index.scss'
 import { Plugin, Sniffer, Util, type IPluginOptions } from 'xgplayer'
 import type { BitRate, ClarityOption } from '@/api/tyeps/common/video'
 import { parseClarityList } from '@/api/tyeps/common/video'
 import { playerSettingStore } from '@/stores/player-setting'
 import { buildPlaySources, findVideoId } from '@/utils/video-source'
-import './index.scss'
 
 const { POSITIONS } = Plugin
 
@@ -19,9 +19,12 @@ export interface ClaritySwitchConfig {
   index?: number
   className?: string
   defaultClarity?: string
+  defaultValue?: string
   clarityList?: ClarityOption[]
   bitRates?: BitRate[]
   toggleMode?: string
+  persist?: boolean
+  live?: boolean
 }
 
 // 清晰度值到显示文本的映射
@@ -99,13 +102,6 @@ class ClaritySwitch extends Plugin {
     // 初始化 store
     this.store = playerSettingStore()
 
-    // 从 store 恢复清晰度设置
-    const savedClarity = this.store.clarity
-    if (savedClarity) {
-      this.currentValue = savedClarity
-      this.currentClarity = CLARITY_LABELS[savedClarity] || savedClarity
-    }
-
     // 初始化清晰度列表
     const hasBitRates = config.bitRates?.length > 0
     if (hasBitRates) {
@@ -113,6 +109,24 @@ class ClaritySwitch extends Plugin {
     } else {
       this.clarityList =
         config.clarityList || ClaritySwitch.defaultConfig.clarityList!
+    }
+
+    if (config.persist === false) {
+      // 直播等独立清晰度场景：不读取/写入普通视频的清晰度设置
+      const defaultOption =
+        this.clarityList.find(
+          (item) => item.value === (config.defaultValue || '')
+        ) || this.clarityList[0]
+      this.currentValue = defaultOption?.value || config.defaultValue || ''
+      this.currentClarity =
+        defaultOption?.label || config.defaultClarity || ''
+    } else {
+      // 从 store 恢复清晰度设置
+      const savedClarity = this.store.clarity
+      if (savedClarity) {
+        this.currentValue = savedClarity
+        this.currentClarity = CLARITY_LABELS[savedClarity] || savedClarity
+      }
     }
 
     // 渲染列表
@@ -142,7 +156,8 @@ class ClaritySwitch extends Plugin {
 
     // 只有当有 bitRates 数据时才应用清晰度设置
     // 否则等待 setBitRates 被调用时再应用
-    if (hasBitRates && savedClarity) {
+    if (config.persist !== false && hasBitRates && this.store.clarity) {
+      const savedClarity = this.store.clarity
       if (savedClarity === 'auto') {
         // 智能模式：检测网络并自动选择
         this.detectNetworkAndApply()
@@ -347,7 +362,9 @@ class ClaritySwitch extends Plugin {
     this.updateBtnText(label)
 
     // 保存到 store
-    this.store?.setClarity(value)
+    if (this.config.persist !== false) {
+      this.store?.setClarity(value)
+    }
 
     // 触发清晰度切换事件
     this.emit('clarityChange', { value, label })
@@ -360,7 +377,7 @@ class ClaritySwitch extends Plugin {
       const clarityOption = this.clarityList.find(
         (item) => item.value === value
       )
-      if (clarityOption?.url) {
+      if (clarityOption?.url || clarityOption?.urls?.length || clarityOption?.bitRate) {
         this.switchClarity(clarityOption)
       }
     }
@@ -373,15 +390,22 @@ class ClaritySwitch extends Plugin {
    */
   switchClarity(clarityOption: ClarityOption) {
     const { player } = this
-    if (!player || !clarityOption.bitRate) return
+    if (!player) return
 
-    // 使用 aweme/v1/play 地址并通过 ratio 参数指定清晰度；
-    // 拿不到 video_id 时才退回接口给出的地址
-    const playAddr = clarityOption.bitRate.play_addr
-    const videoId = findVideoId([playAddr.uri, ...(playAddr.url_list || [])])
-    const sources = videoId
-      ? buildPlaySources(videoId, clarityOption.value)
-      : playAddr.url_list || []
+    let sources: string[] = []
+    if (clarityOption.urls?.length) {
+      sources = clarityOption.urls.filter(Boolean)
+    } else if (clarityOption.bitRate) {
+      // 使用 aweme/v1/play 地址并通过 ratio 参数指定清晰度；
+      // 拿不到 video_id 时才退回接口给出的地址
+      const playAddr = clarityOption.bitRate.play_addr
+      const videoId = findVideoId([playAddr.uri, ...(playAddr.url_list || [])])
+      sources = videoId
+        ? buildPlaySources(videoId, clarityOption.value)
+        : playAddr.url_list || []
+    } else if (clarityOption.url) {
+      sources = [clarityOption.url]
+    }
     if (sources.length === 0) return
     this.appliedSources = sources
 
@@ -391,7 +415,10 @@ class ClaritySwitch extends Plugin {
     player.src = sources[0]
 
     player.once('loadedmetadata', () => {
-      player.currentTime = currentTime
+      // 直播流不恢复播放进度，普通视频保持原进度
+      if (!this.config.live) {
+        player.currentTime = currentTime
+      }
       if (wasPlaying) {
         player.play().catch(() => {})
       }
@@ -467,12 +494,22 @@ class ClaritySwitch extends Plugin {
   }
 
   render() {
-    // 直接从 store 读取保存的清晰度设置，因为 render() 在 afterCreate() 之前执行
-    const store = playerSettingStore()
-    const savedClarity = store.clarity
-    const displayText = savedClarity
-      ? CLARITY_LABELS[savedClarity] || savedClarity
-      : this.config.defaultClarity || '智能'
+    let displayText = this.config.defaultClarity || '智能'
+    if (this.config.persist === false) {
+      const config = this.config as ClaritySwitchConfig
+      const list: ClarityOption[] = config.clarityList || []
+      const option =
+        list.find((item) => item.value === (config.defaultValue || '')) ||
+        list[0]
+      displayText = option?.label || config.defaultClarity || ''
+    } else {
+      // 直接从 store 读取保存的清晰度设置，因为 render() 在 afterCreate() 之前执行
+      const store = playerSettingStore()
+      const savedClarity = store.clarity
+      displayText = savedClarity
+        ? CLARITY_LABELS[savedClarity] || savedClarity
+        : this.config.defaultClarity || '智能'
+    }
 
     return `<xg-icon class="xgplayer-clarity-switch" data-state="normal">
       <div class="clarity-btn-text">${displayText}</div>

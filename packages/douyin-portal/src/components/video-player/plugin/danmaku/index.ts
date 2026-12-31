@@ -4,6 +4,10 @@ import apis from '@/api/apis'
 import { Toast } from '@/components/ui/toast'
 import { userStore } from '@/stores/user'
 import './index.scss'
+import {
+  LiveDanmakuPanelController,
+  renderLiveDanmakuPanel
+} from './live-setting'
 
 const { POSITIONS } = Plugin
 
@@ -231,6 +235,7 @@ class DouyinDanmaku extends Plugin {
   private reportSelectedReason = ''
   private reportOpen = false
   private reportSubmitting = false
+  private liveSettingController: LiveDanmakuPanelController | null = null
 
   static get pluginName() {
     return 'douyinDanmaku'
@@ -252,6 +257,15 @@ class DouyinDanmaku extends Plugin {
 
   afterCreate() {
     this.rootEl = this.root as HTMLElement
+    if ((this.config as any).live) {
+      if (!this.rootEl) return
+      this.liveSettingController = new LiveDanmakuPanelController(
+        this.player,
+        this.rootEl
+      )
+      this.liveSettingController.init()
+      return
+    }
     this.awemeId = String(this.config.awemeId || '')
     this.durationMs = Number(this.config.duration || 0)
     if (!this.rootEl) return
@@ -367,6 +381,9 @@ class DouyinDanmaku extends Plugin {
   }
 
   render() {
+    if ((this.config as any).live) {
+      return renderLiveDanmakuPanel()
+    }
     return `<div class="douyin-danmaku-bar" data-state="active">
       <button class="douyin-danmaku-icon-btn douyin-danmaku-toggle" type="button" aria-label="关闭弹幕" aria-pressed="true">
         ${TOGGLE_ON_ICON}
@@ -2241,6 +2258,10 @@ class DouyinDanmaku extends Plugin {
 
   destroy() {
     this.isDestroyed = true
+    if (this.liveSettingController) {
+      this.liveSettingController.destroy()
+      this.liveSettingController = null
+    }
     if (this.saveTimer) {
       clearTimeout(this.saveTimer)
       this.saveTimer = null

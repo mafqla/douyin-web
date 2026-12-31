@@ -1,0 +1,330 @@
+.xgplayer-live-danmaku-setting {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 4px;
+  cursor: pointer;
+  flex: 0 0 32px;
+
+  .live-dm-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.16s ease;
+
+    svg {
+      display: block;
+      width: 32px;
+      height: 32px;
+    }
+
+    &:hover,
+    &.is-active {
+      opacity: 0.8;
+    }
+  }
+
+  /* 真实面板：254x323，圆角 12，底色 #252632，无阴影 */
+  .live-dm-panel {
+    position: absolute;
+    right: -31px;
+    bottom: 42px;
+    width: 254px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: #252632;
+    box-shadow: none;
+    color: #fff;
+    font-size: 12px;
+    line-height: 18px;
+    text-align: left;
+    cursor: default;
+    z-index: 80;
+    box-sizing: border-box;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .live-dm-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .live-dm-switch-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    box-sizing: border-box;
+
+    &.top {
+      height: 40px;
+    }
+  }
+
+  .live-dm-top-label {
+    display: inline-flex;
+    align-items: center;
+    height: 24px;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+    line-height: 24px;
+  }
+
+  .live-dm-kbd {
+    width: 18px;
+    height: 18px;
+    margin-left: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+    background: #fff;
+    color: #252632;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 18px;
+    flex: 0 0 18px;
+  }
+
+  .live-dm-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+  }
+
+  .live-dm-title {
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    line-height: 20px;
+  }
+
+  .live-dm-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 68px;
+    height: 36px;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.5);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: pointer;
+    box-sizing: border-box;
+
+    img {
+      display: block;
+      width: 20px;
+      height: 20px;
+      flex: 0 0 20px;
+    }
+
+    span {
+      display: block;
+      width: 48px;
+      color: rgba(255, 255, 255, 0.5);
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 20px;
+      white-space: nowrap;
+    }
+
+    &:hover span {
+      color: rgba(255, 255, 255, 0.8);
+    }
+  }
+
+  .live-dm-list {
+    padding: 6px 0;
+  }
+
+  .live-dm-row {
+    display: flex;
+    align-items: center;
+    height: 36px;
+  }
+
+  .live-dm-label {
+    flex: 0 0 48px;
+    margin-right: 16px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .live-dm-slider {
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    display: flex;
+    align-items: center;
+  }
+
+  .live-dm-track-area {
+    position: relative;
+    flex: 0 0 120px;
+    width: 120px;
+    height: 20px;
+
+    &:focus-within .live-dm-thumb {
+      box-shadow: 0 0 0 3px rgba(254, 44, 85, 0.35);
+    }
+  }
+
+  .live-dm-rail {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 120px;
+    height: 4px;
+    border-radius: 2px;
+    background: rgba(231, 231, 236, 0.4);
+    pointer-events: none;
+  }
+
+  .live-dm-fill {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 50%;
+    height: 4px;
+    border-radius: 2px;
+    background: #fe2c55;
+    pointer-events: none;
+  }
+
+  .live-dm-dots {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 120px;
+    height: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+
+    i {
+      display: block;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #fff;
+    }
+  }
+
+  .live-dm-thumb {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    pointer-events: none;
+    box-sizing: border-box;
+  }
+
+  input[type='range'] {
+    position: absolute;
+    left: 0;
+    top: 0;
+    z-index: 4;
+    width: 120px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    background: transparent;
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: none;
+
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      background: transparent;
+    }
+
+    &::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -4px;
+      border-radius: 50%;
+      background: transparent;
+    }
+  }
+
+  .live-dm-val {
+    flex: 0 0 auto;
+    margin-left: 15px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .live-dm-foot {
+    padding: 6px 0;
+  }
+
+  .live-dm-foot-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 36px;
+
+    .live-dm-label {
+      margin-right: 16px;
+    }
+  }
+
+  .live-dm-switch {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.28);
+    cursor: pointer;
+    transition: background 0.16s ease;
+    flex: 0 0 30px;
+    box-sizing: border-box;
+
+    i {
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.16s ease;
+    }
+
+    &.is-on {
+      background: #fe2c55;
+
+      i {
+        transform: translateX(12px);
+      }
+    }
+  }
+}

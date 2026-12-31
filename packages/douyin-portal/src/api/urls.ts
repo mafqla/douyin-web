@@ -187,6 +187,20 @@ export default {
   qrcode_info: '/aweme/v1/web/fancy/qrcode/info/',
   // 通过房间ID获取直播推流 / 房间信息
   live_room_info: '/aweme/v1/web/webcast/room/info_by_scene/',
+  // 直播频道 feed / 更多直播
+  live_feed: '/aweme/v1/web/webcast/feed/',
+  // 直播频道分类房间列表（/categorynew/4_101~108 与“更多直播”分类）
+  live_partition_rooms: '/aweme/v1/web/webcast/web/partition/detail/room/v2/',
+  // 进入直播间 / 房间详情与推拉流
+  live_room_enter: '/aweme/v1/web/webcast/room/web/enter/',
+  // 直播间礼物面板
+  live_gift_list: '/aweme/v1/web/webcast/gift/list/',
+  // 直播间互动配置
+  live_interaction_info: '/aweme/v1/web/webcast/room/interaction/info/',
+  // 直播间实时弹幕/聊天消息
+  live_im_fetch: '/aweme/v1/web/webcast/im/fetch/',
+  // 直播间在线观众榜单
+  live_audience_rank: '/aweme/v1/web/webcast/ranklist/audience/',
 
   // ----------------- 通知 -----------------
   // 通知列表

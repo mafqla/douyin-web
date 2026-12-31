@@ -541,6 +541,20 @@ const getLiveStreamUrl = (item: IFollowLiveItem): string[] => {
   return getLiveStreamUrls(item.room?.stream_url)
 }
 
+// 点击关注页正在直播列表/小窗时进入对应直播间
+const openLiveRoom = (item: IFollowLiveItem | null) => {
+  const roomId = String(item?.room?.id_str || '')
+  if (!roomId) return
+  const webRid = String(item?.web_rid || '')
+  showLivePreview.value = false
+  selectedLiveItem.value = null
+  hoverLiveIndex.value = -1
+  router.push({
+    path: `/live/${roomId}`,
+    query: webRid ? { web_rid: webRid } : undefined
+  })
+}
+
 onMounted(async () => {
   document.body.style.position = 'fixed'
   control.reset()
@@ -637,6 +651,7 @@ onBeforeUnmount(() => {
               }"
               @mouseenter="onLiveItemHover(item, index)"
               @mouseleave="onLiveItemLeave"
+              @click="openLiveRoom(item)"
             >
               <div class="avatar-wrapper">
                 <div
@@ -726,6 +741,7 @@ onBeforeUnmount(() => {
       <LivePreviewPlayer
         :url="getLiveStreamUrl(selectedLiveItem)"
         :isPlay="true"
+        @enter-room="openLiveRoom(selectedLiveItem)"
       />
     </div>
 

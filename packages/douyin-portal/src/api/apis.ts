@@ -1556,5 +1556,88 @@ export default {
     return request.get(urls.live_room_info, {
       params: { room_id }
     })
+  },
+
+  // ==================== 直播频道 / 直播间 ====================
+
+  /**
+   * @description 直播频道 / 更多直播 feed
+   */
+  getLiveFeed: (params: Record<string, string | number> = {}): Promise<any> => {
+    return request.get(urls.live_feed, { params })
+  },
+
+  /**
+   * @description 直播频道分类房间列表（分类 tab / 更多直播分类）
+   */
+  getLivePartitionRooms: (params: Record<string, string | number> = {}): Promise<any> => {
+    return request.get(urls.live_partition_rooms, { params })
+  },
+
+  /**
+   * @description 进入直播间，获取房间详情与推拉流地址
+   */
+  enterLiveRoom: (room_id_str: string, web_rid = ''): Promise<any> => {
+    return request.get(urls.live_room_enter, {
+      params: { room_id_str, web_rid }
+    })
+  },
+
+  /**
+   * @description 直播间礼物列表
+   */
+  getLiveGiftList: (room_id: string, sec_anchor_id = ''): Promise<any> => {
+    return request.get(urls.live_gift_list, {
+      params: { room_id, sec_anchor_id }
+    })
+  },
+
+  /**
+   * @description 直播间互动配置
+   */
+  getLiveInteractionInfo: (room_id: string): Promise<any> => {
+    return request.get(urls.live_interaction_info, {
+      params: { room_id }
+    })
+  },
+
+  /**
+   * @description 直播间实时弹幕/聊天消息
+   */
+  fetchLiveImMessages: (params: {
+    room_id: string
+    cursor?: string
+    internal_ext?: string
+    user_unique_id?: string
+  }): Promise<any> => {
+    return request.get(urls.live_im_fetch, {
+      params: {
+        room_id: params.room_id,
+        cursor: params.cursor || '',
+        internal_ext: params.internal_ext || '',
+        user_unique_id: params.user_unique_id || ''
+      }
+    })
+  },
+
+  /**
+   * @description 直播间在线观众榜单
+   */
+  getLiveAudienceRank: (params: {
+    room_id: string
+    anchor_id?: string
+    sec_anchor_id?: string
+    ignore_toast?: string
+    rank_type?: string | number
+  }): Promise<any> => {
+    return request.get(urls.live_audience_rank, {
+      params: {
+        room_id: params.room_id,
+        anchor_id: params.anchor_id || '',
+        sec_anchor_id: params.sec_anchor_id || '',
+        ignore_toast: params.ignore_toast ?? 'true',
+        rank_type: params.rank_type ?? 30
+      }
+    })
   }
 }

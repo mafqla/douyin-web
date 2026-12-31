@@ -1,29 +1,81 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import BasePlayer from './base-player.vue'
 import HoverDropdown from '@/components/common/hover-dropdown/index.vue'
 import type { ILiveStreamInfo } from '@/api/tyeps/common/aweme'
+import type { ClarityOption } from '@/api/tyeps/common/video'
 import { videosCtrolStore } from '@/stores/videos-control'
 import { playerSettingStore } from '@/stores/player-setting'
 import LiveRefresh from './plugin/live-refresh/live-refresh'
 import FlvPlayer from 'xgplayer-flv'
 import HlsPlayer from 'xgplayer-hls'
+import { toMediaProxyUrl } from '@/utils/media-proxy'
 
 interface LivePreviewPlayerProps {
   url: string | string[]
   roomData?: ILiveStreamInfo | null
   isPlay?: boolean
+  showEnterOverlay?: boolean
+  // 直播间模式：启用真实 xgplayer 控制栏与已封装插件（清晰度/清屏/小窗/全屏/刷新），
+  // 关闭首页/分类卡 hover 预览场景里激进的切流看门狗
+  roomMode?: boolean
 }
 
 const props = withDefaults(defineProps<LivePreviewPlayerProps>(), {
-  isPlay: true
+  isPlay: true,
+  showEnterOverlay: true,
+  roomMode: false
 })
 
 const emit = defineEmits<{
   streamUnavailable: []
   streamAvailable: []
   streamSwitch: [index: number]
+  enterRoom: []
 }>()
+
+const requestEnterRoom = () => {
+  if (!props.showEnterOverlay) return
+  emit('enterRoom')
+}
+
+const handlePreviewClick = (event: MouseEvent) => {
+  if (!props.showEnterOverlay) return
+  const target = event.target as HTMLElement | null
+  if (
+    target?.closest(
+      'a, button, .xgplayer-controls, .live-more, .stream-indicator, .stream-panel, .stream-panel-overlay, .live-preview-btn'
+    )
+  ) {
+    return
+  }
+  requestEnterRoom()
+}
+
+const handleLiveShortcut = (event: KeyboardEvent) => {
+  if (event.key.toLowerCase() !== 'f' || event.ctrlKey || event.metaKey || event.altKey) return
+  if (!props.showEnterOverlay || !props.isPlay) return
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.tagName === 'SELECT' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+  event.preventDefault()
+  requestEnterRoom()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleLiveShortcut)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', handleLiveShortcut)
+})
 
 const store = videosCtrolStore()
 
@@ -92,22 +144,165 @@ const currentPlugins = computed(() => {
   }
 })
 
-const playerOptions = computed(() => ({
-  ignores: [
-    'fullscreen',
-    'cssfullscreen',
-    'playbackrate',
-    'PlaybackPlugin',
-    'miniWin',
-    'watchLater',
-    'immersiveSwitch',
-    'progress', // 直播没有进度条
-    'time', // 直播没有时间显示
-    'claritySwitch'
-  ],
-  isLive: true, // 标记为直播模式
-  plugins: currentPlugins.value
-}))
+/** 直播间真实清晰度列表（来自房间接口 stream_data + options.qualities） */
+const liveClarityList = computed<ClarityOption[]>(() => {
+  if (!props.roomMode) return []
+  const streamUrl: any = (props.roomData as any)?.stream_url || {}
+  const pull = streamUrl?.live_core_sdk_data?.pull_data || {}
+  let streamData = pull?.stream_data
+  if (typeof streamData === 'string') {
+    try {
+      streamData = JSON.parse(streamData)
+    } catch {
+      streamData = null
+    }
+  }
+  const data = streamData?.data || {}
+  const options = pull?.options || {}
+  const qualities = Array.isArray(options?.qualities) ? options.qualities : []
+  const labelFallback: Record<string, string> = {
+    origin: '原画',
+    uhd: '超清',
+    hd: '高清',
+    sd: '标清',
+    md: '标清',
+    ld: '流畅'
+  }
+  const result: ClarityOption[] = []
+  const pushOption = (key: string, label: string, level: number) => {
+    if (result.some((item) => item.value === key)) return
+    const main = data?.[key]?.main || {}
+    const rawUrl = main?.hls || main?.flv || ''
+    if (!rawUrl) return
+    const proxied = toMediaProxyUrl(rawUrl)
+    if (!proxied) return
+    const urls = [proxied]
+    const backupRaw = main?.hls ? main?.flv : main?.hls
+    const backup = backupRaw ? toMediaProxyUrl(backupRaw) : ''
+    if (backup && !urls.includes(backup)) urls.push(backup)
+    result.push({
+      label,
+      value: key,
+      url: proxied,
+      urls
+    })
+  }
+  if (qualities.length) {
+    const sorted = [...qualities].sort(
+      (a: any, b: any) => Number(b?.level || 0) - Number(a?.level || 0)
+    )
+    const enabled = sorted.filter(
+      (q: any) => q && String(q?.sdk_key || '') && Number(q?.disable || 0) === 0
+    )
+    const parseSdkParams = (main: any) => {
+      try {
+        const raw = main?.sdk_params
+        return typeof raw === 'string' ? JSON.parse(raw) : raw || {}
+      } catch {
+        return {}
+      }
+    }
+    const getCodec = (main: any, q?: any) => {
+      const sdkCodec = String(parseSdkParams(main)?.VCodec || '').toLowerCase()
+      const optionCodec = String(q?.v_codec || '').toLowerCase()
+      return sdkCodec || optionCodec
+    }
+    const isH264 = (codec: string) =>
+      !codec || codec === '264' || codec === 'h264' || codec === 'avc'
+    // 浏览器 MSE 无法解码 H.265 直播流：以 main.sdk_params.VCodec 为准只列出 H.264 清晰度，
+    // 防止选了“原画”实际播放失败后静默回退到标清，按钮却仍显示原画或直接黑屏。
+    const decodable = enabled.filter((q: any) => {
+      const key = String(q?.sdk_key || '')
+      return isH264(getCodec(data?.[key]?.main, q))
+    })
+    if (decodable.length) {
+      decodable.forEach((q: any) => {
+        const key = String(q?.sdk_key || '')
+        pushOption(key, String(q?.name || labelFallback[key] || key), Number(q?.level || 0))
+      })
+    } else {
+      // 接口所有清晰度均为 H.265 时，补充 stream_data 里的 H.264 兼容流（常见为 md）
+      const extraKeys = Object.keys(data)
+        .filter((key) => key !== 'ao' && data?.[key]?.main)
+        .sort((a, b) => {
+          const pa = parseSdkParams(data?.[a]?.main)
+          const pb = parseSdkParams(data?.[b]?.main)
+          return Number(pb?.vbitrate || 0) - Number(pa?.vbitrate || 0)
+        })
+      extraKeys.forEach((key) => {
+        if (!isH264(getCodec(data?.[key]?.main))) return
+        pushOption(key, labelFallback[key] || key, 0)
+      })
+    }
+    // 完全没有 H.264 流时才兜底列出接口原始清晰度
+    if (!result.length) {
+      enabled.forEach((q: any) => {
+        const key = String(q?.sdk_key || '')
+        pushOption(key, String(q?.name || labelFallback[key] || key), Number(q?.level || 0))
+      })
+    }
+  }
+  // 接口未提供 options 时的兜底
+  if (!result.length) {
+    ;['origin', 'hd', 'sd', 'ld'].forEach((key) => {
+      pushOption(key, labelFallback[key] || key, 0)
+    })
+  }
+  return result
+})
+
+const liveDefaultClarity = computed(() => {
+  if (!props.roomMode) return ''
+  const pull: any =
+    (props.roomData as any)?.stream_url?.live_core_sdk_data?.pull_data || {}
+  const preferred = String(pull?.options?.default_quality?.sdk_key || '')
+  const list = liveClarityList.value
+  if (preferred && list.some((item) => item.value === preferred)) return preferred
+  return list[0]?.value || ''
+})
+
+const playerOptions = computed(() => {
+  const ignores = props.roomMode
+    ? [
+        'playbackrate',
+        'PlaybackPlugin',
+        'watchLater',
+        'progress', // 直播没有进度条
+        'time' // 直播没有时间显示
+      ]
+    : [
+        'fullscreen',
+        'cssfullscreen',
+        'playbackrate',
+        'PlaybackPlugin',
+        'miniWin',
+        'watchLater',
+        'immersiveSwitch',
+        'progress', // 直播没有进度条
+        'time', // 直播没有时间显示
+        'claritySwitch'
+      ]
+  return {
+    ignores,
+    isLive: true, // 标记为直播模式
+    // 抖音直播预览（首页 hero / 侧边卡 / 分类卡 hover）均为静音自动播放，
+    // 否则浏览器自动播放策略会拦截带声音的 autoplay，导致视频停在首帧
+    autoplayMuted: true,
+    ...(props.roomMode
+      ? {
+          claritySwitch: {
+            persist: false,
+            live: true,
+            defaultValue: liveDefaultClarity.value,
+            defaultClarity: liveDefaultClarity.value,
+            clarityList: liveClarityList.value,
+            toggleMode: 'hover'
+          }
+        }
+      : {}),
+    plugins: currentPlugins.value
+  }
+})
 
 // 直播流状态
 const isStreamAvailable = ref(true)
@@ -131,10 +326,29 @@ const streamTypes = ref<string[]>([]) // 各线路流类型
 
 // 获取所有可用的流地址列表
 const streamUrls = computed(() => {
-  if (Array.isArray(props.url)) {
-    return props.url
-  }
-  return props.url ? [props.url] : []
+  const rawUrls = Array.isArray(props.url)
+    ? props.url
+    : props.url
+      ? [props.url]
+      : []
+  // 直播 CDN 需要 live.douyin.com Referer 且 HLS 子清单需重写，统一走本地媒体代理
+  const proxied = rawUrls.map((item) => toMediaProxyUrl(item)).filter(Boolean)
+  if (!props.roomMode) return proxied
+  // 直播间优先使用接口 default_quality 指定的清晰度
+  const clarity =
+    liveClarityList.value.find(
+      (item) => item.value === liveDefaultClarity.value
+    ) || liveClarityList.value[0]
+  const preferred = clarity?.urls?.length
+    ? clarity.urls
+    : clarity?.url
+      ? [clarity.url]
+      : []
+  const ordered: string[] = []
+  ;[...preferred, ...proxied].forEach((item) => {
+    if (item && !ordered.includes(item)) ordered.push(item)
+  })
+  return ordered
 })
 
 // 当前使用的流地址
@@ -171,6 +385,7 @@ let streamCheckTimer: ReturnType<typeof setInterval> | null = null
 let stallCheckTimer: ReturnType<typeof setTimeout> | null = null
 let lastPlaybackTime = 0
 let stallStartTime = 0
+let loadStartTime = 0
 let consecutiveIssueCount = 0 // 连续检测到问题的次数
 
 /**
@@ -279,9 +494,18 @@ const checkStreamStatus = () => {
 
   // 检查视频是否已加载
   if (video.readyState < 2) {
-    // HAVE_CURRENT_DATA
-    return // 视频还未加载足够数据，跳过检测
+    // HAVE_CURRENT_DATA：长时间仍无首帧说明当前线路不可用，主动切换备用流
+    const now = Date.now()
+    if (!loadStartTime) {
+      loadStartTime = now
+    } else if (now - loadStartTime > 5000 && hasAlternativeStream.value) {
+      if (switchToNextStream()) {
+        streamCheckMessage.value = '正在切换备用线路...'
+      }
+    }
+    return
   }
+  loadStartTime = 0
 
   const issues: string[] = []
 
@@ -345,6 +569,8 @@ const checkStreamStatus = () => {
  */
 const startStreamCheck = () => {
   stopStreamCheck()
+  // 直播间使用 xgplayer 原生错误处理 + 刷新插件，不再用黑屏/卡顿看门狗主动切流重建播放器
+  if (props.roomMode) return
 
   // 延迟开始检测，给直播流加载时间
   stallCheckTimer = setTimeout(() => {
@@ -368,6 +594,7 @@ const stopStreamCheck = () => {
   // 重置状态
   lastPlaybackTime = 0
   stallStartTime = 0
+  loadStartTime = 0
 }
 
 /**
@@ -403,6 +630,7 @@ const switchToNextStream = (): boolean => {
       streamCheckMessage.value = ''
       lastPlaybackTime = 0
       stallStartTime = 0
+      loadStartTime = 0
 
       // 切换后延迟恢复检测
       setTimeout(() => {
@@ -459,6 +687,7 @@ const switchToStream = (index: number) => {
   streamCheckMessage.value = ''
   lastPlaybackTime = 0
   stallStartTime = 0
+  loadStartTime = 0
 
   // 切换后延迟恢复检测
   setTimeout(() => {
@@ -583,6 +812,7 @@ const resetStreamState = () => {
   streamCheckMessage.value = ''
   lastPlaybackTime = 0
   stallStartTime = 0
+  loadStartTime = 0
   lastSwitchTime = 0
 }
 
@@ -597,6 +827,14 @@ const onError = () => {
   }
 
   console.error('[LivePreview] 播放错误，尝试切换备用流')
+
+  if (props.roomMode) {
+    // 直播间由 BasePlayer 内部自动切换 props.url 中的备用线路，所有线路失败才会回调到这里
+    isStreamAvailable.value = false
+    streamCheckMessage.value = '直播可能已结束'
+    emit('streamUnavailable')
+    return
+  }
 
   // 尝试切换到备用流
   if (hasAlternativeStream.value && switchToNextStream()) {
@@ -686,7 +924,7 @@ const playerSettings = playerSettingStore()
 watch(
   [() => props.isPlay, () => playerSettings.isAutoContinuous, isPaused],
   ([isPlaying, isAutoContinuous, paused]) => {
-    if (isPlaying && isAutoContinuous && !paused) {
+    if (props.showEnterOverlay && isPlaying && isAutoContinuous && !paused) {
       startCountdown()
     } else {
       stopCountdown()
@@ -735,7 +973,11 @@ watch(
 </script>
 
 <template>
-  <div class="live-preview-player">
+  <div
+    class="live-preview-player"
+    :class="{ 'room-mode': props.roomMode }"
+    @click="handlePreviewClick"
+  >
     <!-- 仅当前激活且正在播放的直播才创建播放器，离开或切走后销毁 HLS 实例，避免后台继续拉流 -->
     <BasePlayer
       v-if="props.isPlay"
@@ -746,6 +988,7 @@ watch(
       :isPlay="props.isPlay && !isSwitchingStream"
       :loop="false"
       :marginControls="false"
+      :roomMode="props.roomMode"
       class="live-preview"
       @play="onPlay"
       @pause="onPause"
@@ -753,10 +996,9 @@ watch(
       @ended="onEnded"
     />
 
-    <!-- 正在切换线路提示 -->
+    <!-- 正在切换线路提示：使用项目自带 Loading 组件 -->
     <div v-if="isSwitchingStream" class="stream-switching-tip">
-      <div class="switching-spinner"></div>
-      <div class="tip-text">正在切换线路...</div>
+      <Loading :show="true" :isShowText="true" text="正在切换线路..." />
     </div>
 
     <!-- 直播流异常提示 -->
@@ -786,7 +1028,7 @@ watch(
 
     <!-- 当前线路指示器（多线路时显示） -->
     <div
-      v-if="streamUrls.length > 1 && !isSwitchingStream"
+      v-if="props.showEnterOverlay && streamUrls.length > 1 && !isSwitchingStream"
       class="stream-indicator"
       data-scrollable
       @click="toggleStreamPanel"
@@ -956,7 +1198,14 @@ watch(
       @touchmove.stop.prevent
     ></div>
 
-    <div class="live-preview-btn">
+    <div
+      v-if="props.showEnterOverlay"
+      class="live-preview-btn"
+      role="button"
+      tabindex="0"
+      @click.stop="requestEnterRoom"
+      @keydown.enter.stop="requestEnterRoom"
+    >
       <div class="live-btn-content">
         <div class="live-btn-top">
           <div
@@ -979,8 +1228,8 @@ watch(
         </div>
       </div>
     </div>
-    <!-- 直播间信息 -->
-    <div class="live-info" v-if="liveData">
+    <!-- 直播间信息（仅首页/频道预览展示，直播间内不显示） -->
+    <div class="live-info" v-if="props.showEnterOverlay && liveData">
       <!-- 直播标识 -->
       <div class="live-badge">
         <span class="live-text">直播中</span>
@@ -997,7 +1246,7 @@ watch(
       <div class="live-title">{{ liveData.title }}</div>
     </div>
     <!--更多-->
-    <div class="live-more">
+    <div v-if="props.showEnterOverlay" class="live-more">
       <svg
         width="36"
         height="36"
@@ -1012,7 +1261,7 @@ watch(
         ></path>
       </svg>
     </div>
-    <HoverDropdown placement="auto" content-class="live-more-menu">
+    <HoverDropdown v-if="props.showEnterOverlay" placement="auto" content-class="live-more-menu">
       <template #trigger> </template>
       <template #content>
         <div class="more-menu-item">不感兴趣</div>
@@ -1040,13 +1289,21 @@ watch(
       bottom: 0;
       left: 0;
       right: 0;
-      // 使用透明到半透明的渐变，而不是黑色
-      background-image: linear-gradient(
-        transparent 0%,
-        rgba(0, 0, 0, 0.3) 50%,
-        rgba(0, 0, 0, 0.5) 100%
-      ) !important;
+      background: transparent !important;
+      background-image: none !important;
     }
+  }
+
+  // 直播间复用 BasePlayer 原生控制栏：按真实抖音直播间控制栏完全透明，无黑底/渐变
+  &.room-mode :deep(.xgplayer .xgplayer-controls) {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 48px;
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
   }
 
   .live-preview-btn {
@@ -1328,25 +1585,13 @@ watch(
   border-radius: 12px;
   backdrop-filter: blur(8px);
 
-  .switching-spinner {
-    width: 32px;
-    height: 32px;
-    border: 3px solid rgba(255, 255, 255, 0.3);
-    border-top-color: #fff;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-    margin-bottom: 12px;
+  :deep(.loading) {
+    margin: 0;
+    padding: 0;
   }
 
-  .tip-text {
-    font-size: 14px;
+  :deep(.loading-content-text) {
     color: #fff;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

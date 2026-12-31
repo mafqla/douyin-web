@@ -12,6 +12,7 @@ import swiperPlayer from '../video-player/swiper-player.vue'
 import livePreviewPlayer from '../video-player/live-preview-player.vue'
 import { useElementSize } from '@vueuse/core'
 import { useKeyboardNavigation } from '@/hooks'
+import { useRouter } from 'vue-router'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import { getLiveStreamUrls } from '@/utils/live-stream'
 
@@ -38,6 +39,7 @@ const props = defineProps({
 })
 
 const store = videosCtrolStore()
+const router = useRouter()
 
 const cachedRange = ref({ start: 0, end: 2 })
 let shrinkTimer: ReturnType<typeof setTimeout> | null = null
@@ -84,6 +86,32 @@ const getLiveStreamUrlsFromRoom = (roomData: any): string[] => {
   if (!roomData) return []
   // 使用工具函数提取流 URL
   return getLiveStreamUrls(roomData?.stream_url)
+}
+
+// 点击推荐/关注流中推送的直播卡时，进入对应直播间
+const openLiveRoom = (item: IAwemeInfo | undefined) => {
+  if (!item) return
+  const room: any = parseLiveRoomData((item as any)?.cell_room?.rawdata)
+  const roomId = String(
+    room?.id_str ||
+      room?.id ||
+      (item as any)?.cell_room?.room_id ||
+      (item as any)?.cell_room?.room_id_str ||
+      item?.aweme_id ||
+      ''
+  )
+  if (!roomId) return
+  const webRid = String(
+    room?.web_rid ||
+      room?.owner?.web_rid ||
+      (item as any)?.cell_room?.web_rid ||
+      (item as any)?.web_rid ||
+      ''
+  )
+  router.push({
+    path: `/live/${roomId}`,
+    query: webRid ? { web_rid: webRid } : undefined
+  })
 }
 
 const transitionDuration = ref(0)
@@ -288,6 +316,7 @@ useKeyboardNavigation({ isModal: () => props.isModal })
           :url="getLiveStreamUrlsFromRoom(parseLiveRoomData(item.cell_room?.rawdata))"
           :room-data="parseLiveRoomData(item.cell_room?.rawdata)"
           :is-play="!props.paused && isActiveIndex(index)"
+          @enter-room="openLiveRoom(item)"
         />
       </div>
     </div>

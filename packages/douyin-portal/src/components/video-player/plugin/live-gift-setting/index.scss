@@ -1,0 +1,126 @@
+.xgplayer-live-gift-setting {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  flex: 0 0 32px;
+
+  .live-gift-btn {
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.16s ease;
+
+    svg {
+      display: block;
+      width: 24px;
+      height: 24px;
+    }
+
+    &:hover,
+    &.is-active {
+      opacity: 0.8;
+    }
+  }
+
+  /* 真实面板：254x125，圆角 12，底色 #252632，水平 padding 16 */
+  .live-gift-panel {
+    position: absolute;
+    right: -111px;
+    bottom: 42px;
+    width: 254px;
+    padding: 0 16px;
+    border-radius: 12px;
+    background: #252632;
+    box-shadow: none;
+    color: #fff;
+    text-align: left;
+    cursor: default;
+    z-index: 80;
+    box-sizing: border-box;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .live-gift-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+  }
+
+  .live-gift-title {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 14px;
+    line-height: 24px;
+  }
+
+  .live-gift-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.04);
+  }
+
+  .live-gift-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 36px;
+
+    &.first {
+      margin-top: 6px;
+    }
+
+    &.last {
+      margin-bottom: 6px;
+    }
+  }
+
+  .live-gift-label {
+    margin-right: 16px;
+    color: rgba(255, 255, 255, 0.5);
+    font-size: 12px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .live-gift-switch {
+    position: relative;
+    width: 30px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.34);
+    cursor: pointer;
+    transition: background 0.16s ease;
+    flex: 0 0 30px;
+    box-sizing: border-box;
+
+    i {
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.16s ease;
+    }
+
+    &.is-on {
+      background: #fe2c55 !important;
+
+      i {
+        transform: translateX(12px) !important;
+      }
+    }
+  }
+}

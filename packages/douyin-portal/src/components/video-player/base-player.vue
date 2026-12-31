@@ -20,6 +20,8 @@ import ClaritySwitch from './plugin/clarity-switch/clarity-switch'
 import DouyinDanmaku from './plugin/danmaku'
 import immersiveSwitch from './plugin/immersive-switch/immersive-switch'
 import loopPlayback from './plugin/loop-playback/loop-playback'
+import LiveGiftSetting from './plugin/live-gift-setting'
+import LiveRotate from './plugin/live-rotate'
 import miniWin from './plugin/miniWin/miniWin'
 import PlaybackPlugin from './plugin/playbackSetting/playbackPlugin'
 import watchLater from './plugin/watch-later/watch-later'
@@ -61,6 +63,7 @@ interface PlayerProps {
   previewTitle?: string
   authorName?: string
   coverUrl?: string
+  roomMode?: boolean
 }
 const props = withDefaults(defineProps<PlayerProps>(), {
   url: '',
@@ -74,7 +77,8 @@ const props = withDefaults(defineProps<PlayerProps>(), {
   duration: 0,
   previewTitle: '',
   authorName: '',
-  coverUrl: ''
+  coverUrl: '',
+  roomMode: false
 })
 // const player = ref<any>(null)
 const uniqueId = uuidv4()
@@ -135,7 +139,7 @@ const playerOptions = ref<IPlayerOptions>({
   closePauseVideoFocus: true,
   closePlayerVideoBlur: true,
   closeVideoDblclick: true,
-  // @ts-ignore
+  // @ts-expect-error xgplayer 运行时支持 seekStep 配置，但类型声明仅包含 boolean
   keyShortcut: {
     seekStep: 0 // 禁用左右方向键快进/后退
   },
@@ -145,8 +149,9 @@ const playerOptions = ref<IPlayerOptions>({
   enableContextmenu: false,
   marginControls: props.marginControls,
   controls: {
-    autoHide: props.autoHide,
-    initShow: true,
+    // 直播间控制栏仅在鼠标触碰/移动时显示，静止后自动隐藏
+    autoHide: props.roomMode ? true : props.autoHide,
+    initShow: props.roomMode ? false : true,
     mode: props.mode
   },
   dynamicBg: {
@@ -199,9 +204,10 @@ const playerOptions = ref<IPlayerOptions>({
   },
   cssfullscreen: document.querySelector('.slide-list') as HTMLElement,
   fullscreenTarget: document.querySelector('.slide-list') as HTMLElement,
-  // 清晰度切换插件配置
+  // 清晰度切换插件配置（直播场景透传直播清晰度列表，不读写普通视频清晰度设置）
   claritySwitch: {
-    bitRates: props.bitRates
+    ...(((props.options as any)?.claritySwitch || {}) as Record<string, any>),
+    ...(props.bitRates?.length ? { bitRates: props.bitRates } : {})
   },
   // 内置弹幕引擎只负责渲染滚动弹幕，开关/输入/设置界面由 douyinDanmaku 插件接管
   danmu: {
@@ -215,19 +221,30 @@ const playerOptions = ref<IPlayerOptions>({
     mouseControl: true,
     mouseControlPause: false
   },
-  douyinDanmaku: {
-    awemeId: props.awemeId,
-    duration: props.duration
-  },
+  douyinDanmaku: props.roomMode
+    ? {
+        live: true,
+        position: 'controlsRight',
+        index: 5,
+        className: 'xgplayer-live-danmaku-setting'
+      }
+    : {
+        awemeId: props.awemeId,
+        duration: props.duration
+      },
   plugins: [
-    Danmu,
-    DouyinDanmaku,
-    PlaybackPlugin,
-    miniWin,
-    watchLater,
-    ...(props.loopControl ? [loopPlayback] : [automaticContinuous]),
-    immersiveSwitch,
-    ClaritySwitch,
+    ...(props.roomMode
+      ? [DouyinDanmaku, LiveGiftSetting, LiveRotate, miniWin, ClaritySwitch]
+      : [
+          Danmu,
+          DouyinDanmaku,
+          PlaybackPlugin,
+          miniWin,
+          watchLater,
+          ...(props.loopControl ? [loopPlayback] : [automaticContinuous]),
+          immersiveSwitch,
+          ClaritySwitch
+        ]),
     // 合并传入的额外插件
     ...(props.options?.plugins || [])
   ]
@@ -426,7 +443,6 @@ onMounted(() => {
   ;(xgPlayer as any).on('watch-later', (text: string) => {
     if (text) Toast.info(text)
   })
-  //@ts-ignore
   xgPlayer.on(Events.CSS_FULLSCREEN_CHANGE, (isCssFs: boolean) => {
     // 只有滑块容器里的当前激活播放器才同步全局网页内全屏状态，
     // 切换视频时旧播放器退出的事件不影响全局状态（由新激活的播放器继承）；

@@ -18,6 +18,7 @@ declare module 'vue' {
     BatchActionBar: typeof import('./src/components/user/batch-action-bar/index.vue')['default']
     Button: typeof import('./src/components/ui/button/button.vue')['default']
     ButtonGroup: typeof import('./src/components/ui/button/button-group.vue')['default']
+    ChannelTabs: typeof import('./src/components/channel/ChannelTabs.vue')['default']
     ClientBox: typeof import('./src/components/header/client-box/index.vue')['default']
     CoCreators: typeof import('./src/components/video-components/video-info/co-creators.vue')['default']
     CoCreatorsModal: typeof import('./src/components/video-components/video-info/co-creators-modal.vue')['default']

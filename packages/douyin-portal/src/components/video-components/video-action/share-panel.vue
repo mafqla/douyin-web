@@ -4,8 +4,9 @@ import apis from '@/api/apis'
 import type { IImAvatarInfo } from '@/api/tyeps/request_response/imRelationRes'
 import type { BitRate } from '@/api/tyeps/common/video'
 import { Toast } from '@/components/ui/toast'
-import { Loading } from '@/components/common'
+import { Loading, SvgIcon } from '@/components/common'
 import { highlightKeyword, escapeHtml } from '@/utils/html'
+import QRCode from 'qrcode'
 
 // 分享面板中使用的简化用户类型
 interface IShareUser {
@@ -49,6 +50,11 @@ const props = defineProps({
   videoDesc: {
     type: String,
     default: ''
+  },
+  // 直播间接入模式：底部展示复制链接/二维码/举报，不展示下载与 DOU+
+  liveMode: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -56,6 +62,7 @@ const emit = defineEmits<{
   (e: 'share', userId: string): void
   (e: 'copyLink'): void
   (e: 'download'): void
+  (e: 'report'): void
   (e: 'searchFocus'): void
   (e: 'searchBlur'): void
 }>()
@@ -67,6 +74,26 @@ const isLoadingQrcode = ref(false)
 
 // 根据 awemeId 获取二维码
 const fetchQrcode = async () => {
+  if (props.liveMode) {
+    if (!props.shareUrl) {
+      generatedQrcode.value = ''
+      return
+    }
+    if (generatedQrcode.value) return
+    isLoadingQrcode.value = true
+    try {
+      generatedQrcode.value = await QRCode.toDataURL(props.shareUrl, {
+        width: 160,
+        margin: 0
+      })
+    } catch (error) {
+      console.error('生成直播间二维码失败:', error)
+      generatedQrcode.value = ''
+    } finally {
+      isLoadingQrcode.value = false
+    }
+    return
+  }
   if (!props.awemeId) {
     generatedQrcode.value = ''
     return
@@ -101,11 +128,15 @@ const fetchQrcode = async () => {
   }
 }
 
-// 监听 awemeId 变化，重新获取二维码
-watch(() => props.awemeId, () => {
-  generatedQrcode.value = '' // 清空旧的二维码
-  fetchQrcode()
-}, { immediate: true })
+// 监听 awemeId / 分享链接 / 模式变化，重新获取二维码
+watch(
+  [() => props.awemeId, () => props.shareUrl, () => props.liveMode],
+  () => {
+    generatedQrcode.value = '' // 清空旧的二维码
+    fetchQrcode()
+  },
+  { immediate: true }
+)
 
 // 搜索关键词
 const searchQuery = ref('')
@@ -527,10 +558,10 @@ onMounted(() => {
         <div class="action-tooltip">复制链接</div>
       </div>
 
-      <div class="action-divider"></div>
+      <div class="action-divider" v-if="!liveMode"></div>
 
-      <!-- 下载 -->
-      <div class="action-item-wrapper">
+      <!-- 下载（直播分享面板不展示） -->
+      <div class="action-item-wrapper" v-if="!liveMode">
         <button
           class="action-btn icon-only"
           @click="handleDownload"
@@ -593,14 +624,22 @@ onMounted(() => {
                 class="qrcode-img"
               />
             </div>
-            <div class="qrcode-tip">抖音 app 扫码观看</div>
+            <div class="qrcode-tip">{{ liveMode ? '抖音 app 扫码观看直播' : '抖音 app 扫码观看' }}</div>
           </div>
         </div>
         <div class="action-tooltip" v-else>二维码</div>
       </div>
 
+      <!-- 举报（直播分享面板展示） -->
+      <div class="action-item-wrapper" v-if="liveMode">
+        <button class="action-btn icon-only report-btn" @click="emit('report')">
+          <SvgIcon icon="report" />
+        </button>
+        <div class="action-tooltip">举报</div>
+      </div>
+
       <!-- 抖音 DOU+ -->
-      <div class="action-item-wrapper">
+      <div class="action-item-wrapper" v-if="!liveMode">
         <button class="action-btn icon-only">
           <svg
             width="25"
