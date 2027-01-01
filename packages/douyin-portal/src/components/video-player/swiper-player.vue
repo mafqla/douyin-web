@@ -14,10 +14,13 @@ import { playerSettingStore } from '@/stores/player-setting'
 import { useCurrentVideoStore } from '@/stores/current-video'
 import { useSidebarStore } from '@/stores/sidebar'
 import BasePlayer from './base-player.vue'
+import ChapterVideoCard from './chapter-video-card.vue'
 import ImageGalleryPlayer from './ImageGalleryPlyer.vue'
 import { prepareMiniRootForReplacement } from './plugin/miniWin/miniWin'
 import { Toast } from '@/components/ui/toast'
+import { parseVideoChapters } from '@/utils/video-chapter'
 import VideoContextMenu from '@/components/video-components/video-context-menu/video-context-menu.vue'
+import AiRecognizeButton from '@/components/video-components/ai-douyin/ai-recognize-button.vue'
 
 const currentVideoStore = useCurrentVideoStore()
 const sidebarStore = useSidebarStore()
@@ -102,10 +105,24 @@ const authorAccountCertInfo = computed(() => {
 
 const control = videosCtrolStore()
 const playerSettings = playerSettingStore()
+const playerRef = ref<InstanceType<typeof BasePlayer> | null>(null)
+
+const chapterInfo = computed(() => parseVideoChapters(props.awemeInfo))
+const chapterPanelOpen = ref(false)
+const currentSeconds = ref(0)
+const showChapterCard = computed(
+  () => props.isPlay && chapterPanelOpen.value && Boolean(chapterInfo.value)
+)
+const hasRightSidePanel = computed(
+  () =>
+    props.isPlay &&
+    (control.isShowSidebar ||
+      (chapterPanelOpen.value && Boolean(chapterInfo.value)))
+)
 
 // 计算视频容器宽度
 const calcWidth = () => {
-  if (!control.isShowSidebar) {
+  if (!hasRightSidePanel.value) {
     return '100%'
   } else {
     const screenWidth = document.body.clientWidth
@@ -119,12 +136,25 @@ const calcWidth = () => {
 let currentWidth = ref(calcWidth())
 
 watch(
-  () => control.isShowSidebar,
+  [() => control.isShowSidebar, hasRightSidePanel],
   () => {
     currentWidth.value = calcWidth()
   },
   { immediate: true }
 )
+
+const handleOpenChapter = () => {
+  if (!chapterInfo.value) return
+  chapterPanelOpen.value = !chapterPanelOpen.value
+}
+
+const handleChapterSeek = (seconds: number) => {
+  playerRef.value?.seek?.(seconds)
+}
+
+const handlePlayerTimeUpdate = (time: number) => {
+  currentSeconds.value = Number(time) || 0
+}
 //打开评论（显示侧边栏并切换到评论 tab）
 const openComments = () => {
   control.isShowSidebar = true
@@ -206,6 +236,43 @@ const openRelated = () => {
   sidebarStore.setActiveTab('related')
 }
 
+// 视频暂停状态（用于显示“识别画面”入口）
+const isVideoPaused = ref(false)
+
+const handlePlayerPlay = () => {
+  isVideoPaused.value = false
+}
+
+const handlePlayerPause = () => {
+  isVideoPaused.value = true
+}
+
+const showRecognizeButton = computed(
+  () => props.isPlay && isVideoPaused.value && !isImageGallery.value
+)
+
+// 打开侧边栏 AI抖音 tab（点击头像上方 AI 入口或暂停时的“识别画面”）
+const openAiSummary = () => {
+  control.isShowSidebar = true
+  control.isShowComment = false
+  sidebarStore.setActiveTab('ai')
+}
+
+watch(
+  () => props.awemeInfo?.aweme_id,
+  () => {
+    isVideoPaused.value = false
+    chapterPanelOpen.value = false
+    currentSeconds.value = 0
+  }
+)
+
+watch(isPlay, (playing) => {
+  if (!playing) {
+    isVideoPaused.value = false
+  }
+})
+
 const thumbnail = computed(() => {
   if (props.awemeInfo.video.big_thumbs) {
     return {
@@ -251,6 +318,11 @@ const thumbnail = computed(() => {
           :duration="props.awemeInfo.video?.duration || 0"
           :author-name="props.awemeInfo.author?.nickname"
           :cover-url="props.awemeInfo.video?.cover?.url_list?.[0]"
+          :chapter-info="chapterInfo"
+          @play="handlePlayerPlay"
+          @pause="handlePlayerPause"
+          @timeupdate="handlePlayerTimeUpdate"
+          @open-chapter="handleOpenChapter"
         >
           <video-info
             v-if="props.isShowInfo && !playerSettings.isImmersive"
@@ -265,7 +337,9 @@ const thumbnail = computed(() => {
             :is-live-photo="props.awemeInfo.is_live_photo === 1"
             :risk-infos="props.awemeInfo.risk_infos"
             :mix-info="props.awemeInfo.mix_info"
+            :is-paused="showRecognizeButton"
             @open-mix="openCollectionFromChip"
+            @recognize="openAiSummary"
           />
           <video-action
             v-if="!playerSettings.isImmersive"
@@ -286,9 +360,16 @@ const thumbnail = computed(() => {
             :share-info="props.awemeInfo.share_info"
             :video-desc="props.awemeInfo.desc"
             @toggleComments="toggleComments(props.awemeInfo.aweme_id)"
+            @openAiSummary="openAiSummary"
           >
           </video-action>
         </BasePlayer>
+        <!-- 清屏/隐藏信息时，暂停状态也显示“识别画面”入口 -->
+        <AiRecognizeButton
+          v-if="showRecognizeButton && (!props.isShowInfo || playerSettings.isImmersive)"
+          class="recognize-float-btn"
+          @click="openAiSummary"
+        />
         <ImageGalleryPlayer
           v-if="isImageGallery"
           :key="props.awemeInfo.aweme_id"
@@ -332,6 +413,7 @@ const thumbnail = computed(() => {
             :share-info="props.awemeInfo.share_info"
             :video-desc="props.awemeInfo.desc"
             @toggleComments="toggleComments(props.awemeInfo.aweme_id)"
+            @openAiSummary="openAiSummary"
           >
           </video-action>
         </ImageGalleryPlayer>
@@ -340,7 +422,16 @@ const thumbnail = computed(() => {
       <!-- <video-side-bar-btn @click="openComments" v-if="control.isShowComment" /> -->
     </div>
     <slot></slot>
+    <ChapterVideoCard
+      v-if="showChapterCard"
+      :abstract="chapterInfo?.abstract || ''"
+      :chapters="chapterInfo?.chapters || []"
+      :current-time="currentSeconds"
+      @close="chapterPanelOpen = false"
+      @seek="handleChapterSeek"
+    />
     <video-sidebar
+      v-else-if="control.isShowSidebar && props.isPlay"
       :user_sec_id="props.awemeInfo.author.sec_uid"
       :aweme_id="props.awemeInfo.aweme_id"
       :username="props.awemeInfo.author.nickname"
@@ -350,7 +441,6 @@ const thumbnail = computed(() => {
         props.awemeInfo.suggest_words?.suggest_words[0]?.words[0]?.word ?? ''
       "
       @closeComments="closeComments"
-      v-if="control.isShowSidebar && props.isPlay"
     />
     <div class="video-blur">
       <img
@@ -400,6 +490,13 @@ const thumbnail = computed(() => {
       position: absolute;
       top: 0;
       width: 100%;
+    }
+
+    .recognize-float-btn {
+      position: absolute;
+      left: 16px;
+      bottom: 64px;
+      z-index: 15;
     }
 
     .close-btn {

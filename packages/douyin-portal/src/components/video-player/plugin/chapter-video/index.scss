@@ -1,0 +1,225 @@
+.xgplayer {
+  .xgplayer-chapter-container {
+    position: relative;
+    display: block;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 129px;
+    max-width: 285px;
+    height: 22px;
+    margin: 0 0 0 16px;
+    padding: 0;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    outline: none;
+    overflow: visible;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    z-index: 20;
+
+    // 正常态：当前章节标题 | 下一章 >
+    .azZUOy8j {
+      display: flex;
+      align-items: center;
+      flex: 0 1 auto;
+      max-width: 285px;
+      min-width: 0;
+      height: 22px;
+    }
+
+    .JeZMSjgD {
+      display: flex;
+      align-items: center;
+      flex: 0 1 auto;
+      min-width: 50px;
+      height: 32px;
+      overflow: hidden;
+    }
+
+    .VecaCoIn {
+      display: block;
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 206px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 16.1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .XRaUYEg4 {
+      flex: 0 0 auto;
+      width: 1px;
+      height: 12px;
+      margin: 0 4px 0 8px;
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .lrlkeRyG {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+      height: 24px;
+      padding: 1px 0 1px 4px;
+      border-radius: 6px;
+      color: rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background: rgba(242, 242, 244, 0.08);
+      }
+
+      &:active {
+        background: rgba(242, 242, 244, 0.14);
+      }
+
+      span {
+        display: block;
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 14px;
+        font-weight: 400;
+        line-height: 22px;
+        white-space: nowrap;
+      }
+
+      svg {
+        display: block;
+        flex: 0 0 auto;
+        width: 12px;
+        height: 12px;
+        margin: 0 4px;
+      }
+    }
+
+    // 窄屏态：只有图标 + 章节要点提示
+    .Czqf_984 {
+      position: relative;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      overflow: visible;
+      transition: opacity 0.15s ease;
+
+      > svg {
+        display: block;
+        width: 32px;
+        height: 32px;
+        flex: 0 0 auto;
+        overflow: visible;
+        pointer-events: none;
+      }
+    }
+
+    .xgTips {
+      position: absolute;
+      left: -16px;
+      top: -43px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 68px;
+      height: 38px;
+      padding: 0 10px;
+      box-sizing: border-box;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 13.8px;
+      white-space: nowrap;
+      background: #252632;
+      border-radius: 12px;
+      visibility: hidden;
+      pointer-events: none;
+      transition: visibility 0s 0.05s;
+      z-index: 13;
+
+      span {
+        display: inline-block;
+        color: #fff;
+        font-size: 12px;
+        line-height: 13.8px;
+        white-space: nowrap;
+      }
+    }
+
+    // 与抖音网页版一致：非活跃置灰，悬停/触碰恢复并显示提示
+    &:hover,
+    &:focus-visible,
+    &.is-pressing {
+      opacity: 1;
+    }
+
+    &:hover,
+    &:focus-visible,
+    &:active,
+    &.is-pressing {
+      .xgTips {
+        visibility: visible;
+        transition-delay: 0s;
+      }
+    }
+
+    &:active,
+    &.is-pressing {
+      .Czqf_984 {
+        opacity: 0.7;
+      }
+    }
+
+    // 宽度不足时切换为图标按钮
+    &.PCkXuiLd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 auto;
+      width: 32px;
+      height: 32px;
+      min-width: 0;
+      max-width: none;
+
+      .azZUOy8j {
+        display: none;
+      }
+
+      .Czqf_984 {
+        display: flex;
+      }
+    }
+  }
+
+  // 章节按钮位于弹幕开关左侧，弹幕容器与章节按钮间距 4px
+  .xgplayer-chapter-container + .douyin-danmaku-bar {
+    margin-left: 4px;
+  }
+
+  .xgplayer-chapter-markers {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  // 抖音网页版章节节点为贴在进度条上的 4px 半透明白色圆点
+  .xgplayer-chapter-marker {
+    position: absolute;
+    top: 50%;
+    display: none;
+    width: 4px;
+    height: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.4);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+}

@@ -24,6 +24,8 @@ const currentTheme = toRef(settingStore(), 'theme')
 const user = userStore()
 const videosControl = videosCtrolStore()
 const sidebarStatus = sidebarStatusStore()
+// 版权年份自动跟随当前年份
+const currentYear = new Date().getFullYear()
 
 // 底部按钮面板（设置 / 业务合作 / 帮助）
 type FooterPanelKey = 'settings' | 'cooperation' | 'help'
@@ -523,7 +525,7 @@ const openDownloadPage = () => {
         <!-- 底部版权与工具栏 -->
         <div class="sidebar__footer">
           <div class="sidebar__compliance">
-            <span>2026 © 抖音</span>
+            <span>{{ currentYear }} © 抖音</span>
             <a
               href="https://beian.miit.gov.cn/"
               target="_blank"

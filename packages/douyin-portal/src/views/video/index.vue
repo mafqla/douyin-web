@@ -2,6 +2,7 @@
 import apis from '@/api/apis'
 import { Loading } from '@/components/common'
 import BasePlayer from '@/components/video-player/base-player.vue'
+import ChapterVideoCard from '@/components/video-player/chapter-video-card.vue'
 import PageFooter from '@/layout/page-footer.vue'
 import { playerSettingStore } from '@/stores/player-setting'
 import { settingStore } from '@/stores/setting'
@@ -16,6 +17,7 @@ import VideoDetailInfo from './components/video-detail-info.vue'
 import VideoContextMenu from '@/components/video-components/video-context-menu/video-context-menu.vue'
 import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
 import { getAwemeLink } from '@/utils/aweme-link'
+import { parseVideoChapters } from '@/utils/video-chapter'
 
 const currentVideoStore = useCurrentVideoStore()
 const playerSetting = playerSettingStore()
@@ -33,6 +35,23 @@ const router = useRouter()
 
 const loading = ref(true)
 const videoDetail = ref<IAwemeInfo>()
+const basePlayerRef = ref<InstanceType<typeof BasePlayer> | null>(null)
+const chapterInfo = computed(() => parseVideoChapters(videoDetail.value))
+const chapterPanelOpen = ref(false)
+const currentSeconds = ref(0)
+const showChapterCard = computed(
+  () => chapterPanelOpen.value && Boolean(chapterInfo.value)
+)
+const handleOpenChapter = () => {
+  if (!chapterInfo.value) return
+  chapterPanelOpen.value = !chapterPanelOpen.value
+}
+const handleChapterSeek = (seconds: number) => {
+  basePlayerRef.value?.seek?.(seconds)
+}
+const handlePlayerTimeUpdate = (time: number) => {
+  currentSeconds.value = Number(time) || 0
+}
 const videoThumbnail = computed(() => {
   const thumb = videoDetail.value?.video?.big_thumbs?.[0]
   if (!thumb) return {}
@@ -204,6 +223,8 @@ watch(
   () => videoDetail.value?.aweme_id,
   () => {
     closeContextMenu()
+    chapterPanelOpen.value = false
+    currentSeconds.value = 0
   }
 )
 </script>
@@ -218,10 +239,15 @@ watch(
       <div class="video-detail">
         <div class="left-content">
           <div
-            class="video-detail-container"
-            @contextmenu="handleVideoContextMenu"
+            class="video-stage"
+            :class="{ 'has-chapter-card': showChapterCard }"
           >
-            <BasePlayer
+            <div
+              class="video-detail-container"
+              @contextmenu="handleVideoContextMenu"
+            >
+              <BasePlayer
+              ref="basePlayerRef"
               :url="awemeUrl"
               :bit-rates="videoDetail?.video.bit_rate"
               :options="playerOptions"
@@ -237,8 +263,11 @@ watch(
               :author-name="videoDetail?.author?.nickname"
               :cover-url="videoDetail?.video?.cover?.url_list?.[0]"
               :duration="videoDetail?.video?.duration || 0"
+              :chapter-info="chapterInfo"
               class="related-video"
               @ended="onEnded"
+              @timeupdate="handlePlayerTimeUpdate"
+              @open-chapter="handleOpenChapter"
             >
               <template v-slot:switch>
                 <SwiperControl
@@ -253,6 +282,16 @@ watch(
                 />
               </template>
             </BasePlayer>
+            </div>
+            <ChapterVideoCard
+              v-if="showChapterCard"
+              class="chapter-card-side"
+              :abstract="chapterInfo?.abstract || ''"
+              :chapters="chapterInfo?.chapters || []"
+              :current-time="currentSeconds"
+              @close="chapterPanelOpen = false"
+              @seek="handleChapterSeek"
+            />
           </div>
           <video-detail-info
             :description="videoDetail?.desc"
@@ -311,8 +350,17 @@ watch(
 .left-content {
   width: 100%;
 
-  .video-detail-container {
+  .video-stage {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
     margin-top: 16px;
+    position: relative;
+  }
+
+  .video-detail-container {
+    flex: 1 1 auto;
+    min-width: 0;
     min-height: 300px;
     border-radius: 16px;
     // margin-top: 24px;
@@ -366,6 +414,19 @@ watch(
         right: 0;
       }
     }
+
+    &.has-chapter-card {
+      min-width: 0;
+    }
+  }
+
+  .chapter-card-side {
+    flex: 0 0 336px;
+    width: 336px !important;
+    height: auto !important;
+    align-self: stretch;
+    border-radius: 0 16px 16px 0;
+    overflow: hidden;
   }
 }
 

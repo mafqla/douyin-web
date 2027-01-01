@@ -43,7 +43,9 @@ const playerOptions = computed(() => {
     'PlaybackPlugin',
     'watchLater',
     'miniWin',
-    'claritySwitch'
+    'claritySwitch',
+    'videoSetting',
+    'chapterVideo'
   ]
   if (!props.showAutoContinuous) {
     ignores.push('automaticContinuous')

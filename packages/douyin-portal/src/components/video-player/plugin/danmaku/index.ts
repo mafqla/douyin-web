@@ -325,6 +325,14 @@ class DouyinDanmaku extends Plugin {
 
     this.toggleBtn?.addEventListener('click', this.handleToggle)
     this.settingsBtn?.addEventListener('click', this.handleSettingsClick)
+    for (const btn of [this.toggleBtn, this.settingsBtn]) {
+      if (!btn) continue
+      btn.addEventListener('pointerdown', this.handleIconBtnPointerDown)
+      btn.addEventListener('pointerup', this.clearIconBtnPressing)
+      btn.addEventListener('pointercancel', this.clearIconBtnPressing)
+      btn.addEventListener('pointerleave', this.clearIconBtnPressing)
+      btn.addEventListener('blur', this.clearIconBtnPressing)
+    }
     this.settingsBtn?.addEventListener(
       'mouseenter',
       this.handleSettingsEnter
@@ -1568,6 +1576,14 @@ class DouyinDanmaku extends Plugin {
     }
   }
 
+  private handleIconBtnPointerDown = (e: Event) => {
+    ;(e.currentTarget as HTMLElement | null)?.classList.add('is-pressing')
+  }
+
+  private clearIconBtnPressing = (e: Event) => {
+    ;(e.currentTarget as HTMLElement | null)?.classList.remove('is-pressing')
+  }
+
   private handleToggle = (e: Event) => {
     e.stopPropagation()
     this.setEnabled(!this.enabled)
@@ -2290,6 +2306,15 @@ class DouyinDanmaku extends Plugin {
     }
     this.toggleBtn?.removeEventListener('click', this.handleToggle)
     this.settingsBtn?.removeEventListener('click', this.handleSettingsClick)
+    for (const btn of [this.toggleBtn, this.settingsBtn]) {
+      if (!btn) continue
+      btn.removeEventListener('pointerdown', this.handleIconBtnPointerDown)
+      btn.removeEventListener('pointerup', this.clearIconBtnPressing)
+      btn.removeEventListener('pointercancel', this.clearIconBtnPressing)
+      btn.removeEventListener('pointerleave', this.clearIconBtnPressing)
+      btn.removeEventListener('blur', this.clearIconBtnPressing)
+      btn.classList.remove('is-pressing')
+    }
     this.settingsBtn?.removeEventListener('mouseenter', this.handleSettingsEnter)
     this.settingsBtn?.removeEventListener('mouseleave', this.handleSettingsLeave)
     this.settingsPanel?.removeEventListener('mouseenter', this.handleSettingsEnter)

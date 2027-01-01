@@ -8,6 +8,7 @@ import SwiperControlModal from '@/components/swiper/swiper-control-modal.vue'
 import MoreActionBox from './more-action-box.vue'
 import SharePanel from './share-panel.vue'
 import CollectionFolderDialog from './collection-folder-dialog.vue'
+import AiDouyinEntry from '../ai-douyin/ai-douyin-entry.vue'
 import type { IMusic } from '@/api/tyeps/common/music'
 import type { IShareInfo } from '@/api/tyeps/common/aweme'
 import type { BitRate } from '@/api/tyeps/common/video'
@@ -294,6 +295,11 @@ onUnmounted(() => {
       <!-- Swiper 控制按钮 -->
       <SwiperControlModal v-if="showSwiperControl" />
 
+      <!-- AI抖音入口：位于作者头像上方 -->
+      <div class="video-action-item ai-entry-item">
+        <AiDouyinEntry @click="$emit('openAiSummary')" />
+      </div>
+
       <div class="video-action-item" v-if="isShowAvatar">
         <div class="avatar-content">
           <div class="video-action-avatar">
@@ -463,7 +469,7 @@ onUnmounted(() => {
 
     .avatar-content {
       margin-bottom: 23px;
-      margin-top: 24px;
+      margin-top: 12px;
       position: relative;
 
       .video-action-avatar {
@@ -522,6 +528,11 @@ onUnmounted(() => {
     cursor: pointer;
     position: relative;
     padding-top: 6px;
+
+    &.ai-entry-item {
+      padding-top: 0;
+      margin-bottom: 12px;
+    }
 
     .num {
       margin-left: 5px;

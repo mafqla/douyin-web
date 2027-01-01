@@ -1,0 +1,251 @@
+.xgplayer {
+  .xgplayer-setting-list {
+    position: relative;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    margin: 0 2px;
+    color: rgba(255, 255, 255, 0.9);
+    cursor: pointer;
+    user-select: none;
+
+    .QtOUBShQ {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+    }
+
+    .re3Eti61 {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      outline: none;
+      transition: background-color 0.15s ease, color 0.15s ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+      }
+    }
+
+    .setting-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      font-size: 32px;
+      line-height: 1;
+
+      svg {
+        display: block;
+        width: 32px;
+        height: 32px;
+      }
+    }
+
+    .douyin-setting-panel {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 6px);
+      z-index: 60;
+      display: none;
+      width: 220px;
+      padding: 6px 0;
+      border-radius: 12px;
+      background: #252632;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 13px;
+      line-height: 18px;
+      cursor: default;
+      box-sizing: border-box;
+      text-align: left;
+      transform: translateX(-50%);
+      pointer-events: auto;
+
+      // 覆盖按钮到面板之间的空隙，鼠标上移时不会中断悬停
+      &::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -12px;
+        height: 12px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+    }
+
+    &.is-open .douyin-setting-panel {
+      display: block;
+    }
+
+    .douyin-setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 36px;
+      padding: 0 14px;
+      border: none;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.92);
+      font-family: inherit;
+      font-size: 13px;
+      line-height: 18px;
+      text-align: left;
+    }
+
+    .douyin-setting-row-button {
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background: rgba(255, 255, 255, 0.06);
+      }
+    }
+
+    .douyin-setting-row-label {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 13px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .douyin-setting-row-main {
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      gap: 2px;
+      color: #fff;
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .douyin-setting-row-value {
+      color: #fff;
+      font-size: 13px;
+      line-height: 18px;
+      white-space: nowrap;
+    }
+
+    .douyin-setting-chevron,
+    .douyin-setting-back-icon {
+      display: block;
+      width: 16px;
+      height: 16px;
+      flex: 0 0 auto;
+      color: rgba(255, 255, 255, 0.86);
+    }
+
+    .douyin-setting-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      flex: 0 0 auto;
+      width: 34px;
+      height: 18px;
+      padding: 2px;
+      border: none;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.18);
+      cursor: pointer;
+      outline: none;
+      transition: background-color 0.18s ease;
+
+      span {
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #fff;
+        transform: translateX(0);
+        transition: transform 0.18s ease;
+      }
+
+      &.is-checked {
+        background: #fe2c55;
+
+        span {
+          transform: translateX(16px);
+        }
+      }
+    }
+
+    .douyin-setting-back {
+      height: 36px;
+      padding: 0 12px;
+    }
+
+    .douyin-setting-back-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: rgba(255, 255, 255, 0.92);
+      font-size: 13px;
+    }
+
+    .douyin-setting-option {
+      height: 34px;
+      padding: 0 14px;
+    }
+
+    .douyin-setting-option.is-active {
+      .douyin-setting-row-label {
+        color: #fff;
+        font-weight: 500;
+      }
+    }
+
+    .douyin-setting-check {
+      display: block;
+      width: 16px;
+      height: 16px;
+      color: #fe2c55;
+    }
+  }
+}
+
+// 顶部控制栏空间不足时保持单行，按钮由 video-setting 插件逐个收起进设置面板
+.xgplayer.douyin-setting-compact {
+  .xg-left-grid {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .xg-right-grid {
+    flex-wrap: nowrap;
+    min-width: 0;
+
+    > * {
+      flex-shrink: 0;
+    }
+  }
+
+  .douyin-danmaku-bar {
+    min-width: 0;
+    margin: 0 8px 0 8px;
+
+    .douyin-danmaku-input-wrap {
+      display: none;
+    }
+  }
+
+  .xgplayer-chapter-container + .douyin-danmaku-bar {
+    margin-left: 4px;
+  }
+}

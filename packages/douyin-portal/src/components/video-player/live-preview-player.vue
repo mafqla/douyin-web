@@ -238,7 +238,9 @@ const playerOptions = computed(() => {
         'immersiveSwitch',
         'progress', // 直播没有进度条
         'time', // 直播没有时间显示
-        'claritySwitch'
+        'claritySwitch',
+        'videoSetting',
+        'chapterVideo'
       ]
   return {
     ignores,

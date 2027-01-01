@@ -87,6 +87,27 @@ export interface IRiskInfo {
   warn: boolean // 是否警告
 }
 
+// 视频章节信息（抖音长视频章节要点）
+export interface IRecommendChapterItem {
+  // 章节简介
+  detail?: string | null
+  // 时间标签，如 "00:03"
+  time?: string | null
+  // 章节开始时间（毫秒）
+  timestamp?: number | null
+  // 章节标题
+  desc?: string | null
+  [key: string]: any
+}
+
+export interface IRecommendChapterInfo {
+  // 章节要点总述
+  chapter_abstract?: string | null
+  // 章节列表
+  recommend_chapter_list?: IRecommendChapterItem[] | null
+  [key: string]: any
+}
+
 export interface IAwemeInfo {
   aweme_id: string // 视频ID
   desc: string // 视频描述
@@ -104,6 +125,10 @@ export interface IAwemeInfo {
   share_info: IShareInfo // 分享信息
   // 共创信息
   cooperation_info?: ICooperationInfo
+  // 视频章节信息（含章节要点总述与章节列表）
+  recommend_chapter_info?: IRecommendChapterInfo | null
+  // 部分接口返回的章节列表兜底字段
+  chapter_list?: IRecommendChapterItem[] | null
   // 作者声明/风险提示信息
   risk_infos?: IRiskInfo
   // 直播
@@ -169,7 +194,6 @@ export interface IAwemeInfo {
   original_images: null // 原始图片信息，具体含义未知
   img_bitrate: null // 图片比特率，具体含义未知
   video_tag: null // 视频标签，具体含义未知
-  chapter_list: null // 章节列表，具体含义未知
   dislike_dimension_list: null // 不喜欢维度列表，具体含义未知
   standard_bar_info_list: null // 标准条信息列表，具体含义未知
   image_list: null // 图片列表，具体含义未知

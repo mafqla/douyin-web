@@ -17,6 +17,7 @@ import Player, { Danmu, Events, type IPlayerOptions } from 'xgplayer'
 import 'xgplayer/dist/index.min.css'
 import 'xgplayer/es/plugins/playNext/index.css'
 import automaticContinuous from './plugin/automatic-continuous/automatic-continuous'
+import ChapterVideo from './plugin/chapter-video/chapter-video'
 import ClaritySwitch from './plugin/clarity-switch/clarity-switch'
 import DouyinDanmaku from './plugin/danmaku'
 import immersiveSwitch from './plugin/immersive-switch/immersive-switch'
@@ -25,9 +26,11 @@ import LiveGiftSetting from './plugin/live-gift-setting'
 import LiveRotate from './plugin/live-rotate'
 import miniWin from './plugin/miniWin/miniWin'
 import PlaybackPlugin from './plugin/playbackSetting/playbackPlugin'
+import VideoSetting from './plugin/video-setting/video-setting'
 import watchLater from './plugin/watch-later/watch-later'
 
 import type { BitRate } from '@/api/tyeps/common/video'
+import type { IVideoChapterInfo } from '@/utils/video-chapter'
 import { buildVideoSources } from '@/utils/video-source'
 import { ClearKeyMseDriver, type ClearKeyDrmConfig } from '@/utils/clear-key-mse'
 import { Toast } from '@/components/ui/toast'
@@ -70,6 +73,7 @@ interface PlayerProps {
   roomMode?: boolean
   hasNext?: boolean
   clearKey?: ClearKeyDrmConfig | null
+  chapterInfo?: IVideoChapterInfo | null
 }
 const props = withDefaults(defineProps<PlayerProps>(), {
   url: '',
@@ -87,7 +91,8 @@ const props = withDefaults(defineProps<PlayerProps>(), {
   audioUrl: '',
   roomMode: false,
   hasNext: false,
-  clearKey: null
+  clearKey: null,
+  chapterInfo: null
 })
 // const player = ref<any>(null)
 const uniqueId = uuidv4()
@@ -122,6 +127,7 @@ const playerIgnores = [
   ...(((props.options?.ignores as string[] | undefined) ?? []) as string[]),
   ...(props.loopControl ? ['automaticContinuous'] : [])
 ]
+const isPluginIgnored = (name: string) => playerIgnores.includes(name)
 // 加密长视频（CENC）使用 ClearKey + MSE 播放，避免原生 <video> 报解码错误
 const isClearKeyMode = Boolean(props.clearKey?.kidHex && props.clearKey?.keyHex)
 let drmMediaSource: MediaSource | null = null
@@ -236,6 +242,12 @@ const playerOptions = ref<IPlayerOptions>({
     ...(((props.options as any)?.loopPlayback || {}) as Record<string, any>),
     ...(props.loopMode ? { initialMode: props.loopMode } : {})
   },
+  // 视频章节要点插件配置（仅有章节数据时注册插件）
+  chapterVideo: {
+    chapters: props.chapterInfo?.chapters ?? [],
+    abstract: props.chapterInfo?.abstract ?? '',
+    durationMs: props.duration || 0
+  },
   // 内置弹幕引擎只负责渲染滚动弹幕，开关/输入/设置界面由 douyinDanmaku 插件接管
   danmu: {
     closeDefaultBtn: true,
@@ -272,6 +284,11 @@ const playerOptions = ref<IPlayerOptions>({
           PlaybackPlugin,
           miniWin,
           watchLater,
+          ...(isPluginIgnored('videoSetting') ? [] : [VideoSetting]),
+          ...(props.chapterInfo?.chapters?.length &&
+          !isPluginIgnored('chapterVideo')
+            ? [ChapterVideo]
+            : []),
           ...(props.loopControl ? [loopPlayback] : [automaticContinuous]),
           immersiveSwitch,
           ClaritySwitch
@@ -448,9 +465,26 @@ const play = () => {
 const pause = () => {
   xgPlayer?.pause()
 }
+
+const seek = (seconds: number) => {
+  if (!xgPlayer || isDestroyed) return
+  const duration = Number.isFinite(xgPlayer.duration) ? xgPlayer.duration : 0
+  const target = Math.max(0, Number(seconds) || 0)
+  const nextTime = duration > 0 ? Math.min(target, duration) : target
+  xgPlayer.currentTime = nextTime
+  emit('timeupdate', Number(xgPlayer.currentTime) || nextTime)
+}
+
+const getCurrentTime = () => {
+  if (!xgPlayer || isDestroyed) return 0
+  return Number(xgPlayer.currentTime) || 0
+}
+
 defineExpose({
   play,
-  pause
+  pause,
+  seek,
+  getCurrentTime
 })
 
 /**
@@ -556,6 +590,9 @@ onMounted(() => {
   ;(xgPlayer as any).on('watch-later', (text: string) => {
     if (text) Toast.info(text)
   })
+  ;(xgPlayer as any).on('openChapter', () => {
+    emit('openChapter')
+  })
   xgPlayer.on(Events.CSS_FULLSCREEN_CHANGE, (isCssFs: boolean) => {
     // 只有滑块容器里的当前激活播放器才同步全局网页内全屏状态，
     // 切换视频时旧播放器退出的事件不影响全局状态（由新激活的播放器继承）；
@@ -590,7 +627,13 @@ onMounted(() => {
     emit('ended')
   })
   xgPlayer.on(Events.TIME_UPDATE, () => {
-    emit('timeupdate')
+    emit('timeupdate', Number(xgPlayer?.currentTime) || 0)
+  })
+  xgPlayer.on(Events.SEEKED, () => {
+    emit('timeupdate', Number(xgPlayer?.currentTime) || 0)
+  })
+  xgPlayer.on(Events.SEEKING, () => {
+    emit('timeupdate', Number(xgPlayer?.currentTime) || 0)
   })
   // 播放地址失效或被限流时，自动切换备用地址
   xgPlayer.on(Events.ERROR, handleSourceError)
@@ -788,8 +831,9 @@ const emit = defineEmits<{
   play: []
   pause: []
   ended: []
-  timeupdate: []
+  timeupdate: [currentTime: number]
   volumechange: []
+  openChapter: []
   fullscreenchange: []
   cssfullscreenchange: []
   clarityChange: [data: { value: string; label: string; clarityOption?: any }]
@@ -1305,6 +1349,7 @@ xg-start-inner {
     .xgplayer-play,
     .xgplayer-playnext,
     .xgplayer-time,
+    .xgplayer-chapter-container,
     .xgplayer-live-refresh {
       opacity: 0.3;
     }

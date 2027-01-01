@@ -5,6 +5,7 @@ import type { IMixInfo } from '@/api/tyeps/common/mix'
 import formatTime from '@/utils/date-format'
 import { VerifyBadge } from '@/components/common'
 import CoCreators from './co-creators.vue'
+import AiRecognizeButton from '../ai-douyin/ai-recognize-button.vue'
 
 const props = defineProps<{
   username: string
@@ -19,10 +20,13 @@ const props = defineProps<{
   riskInfos?: IRiskInfo // 作者声明/风险提示
   // 当前作品所属合集
   mixInfo?: IMixInfo | null
+  // 视频暂停时显示“识别画面”入口
+  isPaused?: boolean
 }>()
 
 const emit = defineEmits<{
   (e: 'openMix', mixId: string): void
+  (e: 'recognize'): void
 }>()
 
 // 合集标签右侧的更新状态（与抖音网页版一致：已是最新集 / 更新至第N集）
@@ -138,6 +142,10 @@ onUnmounted(() => {
       :description="props.description"
       :text-extra="props.textExtra"
     />
+    <!-- 暂停时显示：无合集时在原位；有合集时与合集同行显示在左侧 -->
+    <div v-if="props.isPaused && !props.mixInfo?.mix_id" class="video-recognize-row">
+      <AiRecognizeButton @click="emit('recognize')" />
+    </div>
     <!-- 作者声明 -->
     <div v-if="props.riskInfos?.content" class="author-declaration">
       <div class="declaration-link">
@@ -149,15 +157,18 @@ onUnmounted(() => {
         <div class="declaration-text">{{ props.riskInfos.content }}</div>
       </div>
     </div>
-    <!-- 合集标签：点击打开右侧合集列表 -->
-    <div
-      v-if="props.mixInfo?.mix_id"
-      class="video-mix-chip"
-      role="button"
-      tabindex="0"
-      @click.stop="handleOpenMix"
-      @keydown.enter.stop="handleOpenMix"
-    >
+    <!-- 合集标签：暂停时识别画面按钮显示在合集左侧 -->
+    <div v-if="props.mixInfo?.mix_id" class="video-mix-row">
+      <div v-if="props.isPaused" class="video-recognize-row video-recognize-inline">
+        <AiRecognizeButton @click="emit('recognize')" />
+      </div>
+      <div
+        class="video-mix-chip"
+        role="button"
+        tabindex="0"
+        @click.stop="handleOpenMix"
+        @keydown.enter.stop="handleOpenMix"
+      >
       <svg
         class="mix-chip-icon"
         width="16"
@@ -207,6 +218,7 @@ onUnmounted(() => {
         <span class="mix-chip-divider"></span>
         <span class="mix-chip-episode">{{ mixEpisodeText }}</span>
       </template>
+      </div>
     </div>
   </div>
 </template>
@@ -344,6 +356,32 @@ onUnmounted(() => {
   }
 }
 
+// 暂停时“识别画面”按钮（按钮自身保留抖音的 margin-top: 8px 间距）
+.video-recognize-row {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+// 有合集时：识别画面按钮与合集标签同行，显示在合集左侧
+.video-mix-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  margin-top: 10px;
+
+  .video-recognize-row {
+    margin-top: 0;
+    align-self: center;
+  }
+
+  // 同行布局时抵消按钮内部 margin-top，保证与合集标签垂直居中
+  .video-recognize-inline :deep(.d4U78Bp2) {
+    margin-top: 0 !important;
+  }
+}
+
 // 作者声明样式
 .author-declaration {
   margin-top: 8px;
@@ -383,7 +421,8 @@ onUnmounted(() => {
   gap: 6px;
   height: 36px;
   max-width: 100%;
-  margin-top: 10px;
+  min-width: 0;
+  margin-top: 0;
   padding: 2px 14px 2px 8px;
   box-sizing: border-box;
   border-radius: 10px;

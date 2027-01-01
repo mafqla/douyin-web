@@ -29,7 +29,7 @@ export const menuRoutes: MenuRoute[] = [
   {
     path: '/ai',
     name: 'ai',
-    component: () => import('@/views/recommend.vue'),
+    component: () => import('@/views/ai.vue'),
     meta: { title: 'AI抖音', icon: '-96', group: 1 }
   },
   // 第二组

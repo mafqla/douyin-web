@@ -33,20 +33,49 @@
       padding: 0;
       margin: 0 12px 0 0;
       border: none;
+      border-radius: 6px;
       outline: none;
       background: transparent;
       color: rgba(255, 255, 255, 0.9);
       cursor: pointer;
-      transition: color 0.15s ease, opacity 0.15s ease;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 0.15s ease, color 0.15s ease,
+        opacity 0.15s ease;
 
       svg {
         display: block;
         width: 100%;
         height: 100%;
+        transition: opacity 0.15s ease;
+
+        path[fill='#fff'] {
+          transition: fill-opacity 0.15s ease;
+        }
       }
 
-      &:hover {
+      &:hover,
+      &:focus-visible {
         color: #fff;
+        background: rgba(255, 255, 255, 0.1);
+
+        svg path[fill='#fff'] {
+          fill-opacity: 1;
+        }
+      }
+
+      &:active,
+      &.is-pressing {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.16);
+
+        svg {
+          opacity: 0.7;
+        }
+
+        svg path[fill='#fff'] {
+          fill-opacity: 1;
+        }
       }
     }
 
@@ -125,7 +154,10 @@
       }
     }
 
-    .douyin-danmaku-icon-btn:hover .douyin-danmaku-tooltip {
+    .douyin-danmaku-icon-btn:hover .douyin-danmaku-tooltip,
+    .douyin-danmaku-icon-btn:focus-visible .douyin-danmaku-tooltip,
+    .douyin-danmaku-icon-btn:active .douyin-danmaku-tooltip,
+    .douyin-danmaku-icon-btn.is-pressing .douyin-danmaku-tooltip {
       display: inline-flex;
     }
 
@@ -882,6 +914,19 @@
 .xgplayer-mini .douyin-danmaku-bar,
 .douyin-mini-fallback .douyin-danmaku-bar {
   display: none !important;
+}
+
+// 与章节等控制栏控件一致：非活跃置灰，悬停/触碰恢复并高亮
+.xgplayer.xgplayer-pc.xgplayer-inactive .xg-left-grid .douyin-danmaku-bar {
+  opacity: 0.3;
+  transition: opacity 0.15s ease;
+
+  &:hover,
+  &:focus-within,
+  &:has(.douyin-danmaku-icon-btn.is-pressing),
+  &:has(.douyin-danmaku-icon-btn:active) {
+    opacity: 1;
+  }
 }
 
 .douyin-danmaku-report-overlay {

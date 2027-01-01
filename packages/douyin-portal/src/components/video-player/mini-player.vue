@@ -23,7 +23,9 @@ const playerOptions = {
     'watchLater',
     'automaticContinuous',
     'immersiveSwitch',
-    'claritySwitch'
+    'claritySwitch',
+    'videoSetting',
+    'chapterVideo'
   ]
 }
 
