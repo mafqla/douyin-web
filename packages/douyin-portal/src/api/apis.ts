@@ -38,6 +38,11 @@ import type { IVideoDetailRes } from './tyeps/request_response/videoDetailRes'
 import type { IVideoRecordRes } from './tyeps/request_response/videoRecordRes'
 import type { IVsRecordRes } from './tyeps/request_response/vsRecord'
 import type { IWatchLaterListRes } from './tyeps/request_response/watchLaterListRes'
+import type {
+  IUserRecommendRes,
+  IUserAppointmentRes,
+  IAiNoteListRes
+} from './tyeps/request_response/myPageRes'
 import type { IImRelationRes } from './tyeps/request_response/imRelationRes'
 import type { IImRelationParams } from './tyeps/request_params/imRelationParams'
 import type {
@@ -507,6 +512,60 @@ export default {
     return request.get(urls.user_record_live, {
       params: {
         max_time
+      }
+    })
+  },
+  /**
+   * @description 获取我的页「推荐」列表（仅互相关注的人可见）
+   * @param {Object} params sec_user_id 当前用户 sec_uid、max_cursor 分页游标
+   * @return {Promise<IUserRecommendRes>} 推荐作品列表
+   */
+  getUserRecommendFeed: (params: {
+    sec_user_id: string
+    max_cursor?: number
+    min_cursor?: number
+    count?: number
+    from?: number
+    whale_cut_token?: string
+  }): Promise<IUserRecommendRes> => {
+    return request.get(urls.user_recommend_list, {
+      params: {
+        sec_user_id: params.sec_user_id,
+        max_cursor: params.max_cursor ?? 0,
+        min_cursor: params.min_cursor ?? 0,
+        whale_cut_token: params.whale_cut_token ?? '',
+        count: params.count ?? 18,
+        from: params.from ?? 1
+      }
+    })
+  },
+  /**
+   * @description 获取我的页「我的预约」列表
+   * @return {Promise<IUserAppointmentRes>} 预约列表
+   */
+  getUserAppointmentList: (): Promise<IUserAppointmentRes> => {
+    return request.get(urls.user_appointment_list, {
+      params: {
+        appointment_type: 100,
+        count: -1
+      }
+    })
+  },
+  /**
+   * @description 获取我的页「AI 笔记」列表
+   * @param {Number} offset 偏移量
+   * @param {Number} count 每页数量
+   * @return {Promise<IAiNoteListRes>} AI 笔记列表
+   */
+  getAiNoteList: (
+    offset: number = 0,
+    count: number = 10
+  ): Promise<IAiNoteListRes> => {
+    return request.get(urls.ai_note_list, {
+      params: {
+        offset,
+        count,
+        filter_draft: true
       }
     })
   },

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {} from 'vue'
+import { ref, computed } from 'vue'
 import { useWindowInfiniteScroll } from '@/hooks'
 import UserError from '../../user-error/index.vue'
 import apis from '@/api/apis'
@@ -7,30 +7,27 @@ import type { ILiveRecordItem } from '@/api/tyeps/request_response/liveRecordRes
 import recordLiveItem from './record-live-item.vue'
 
 const loading = ref(true)
-const isLoadingMore = ref(true)
+const isLoadingMore = ref(false)
 const hasMore = ref(true)
 const recordList = ref<ILiveRecordItem[]>([])
 
 const max_time = ref(0)
 const getUserRecordLiveList = async () => {
-  if (!hasMore.value) return
+  if (!hasMore.value || isLoadingMore.value) return
   isLoadingMore.value = true
   try {
     const res = await apis.getUserRecordLive(max_time.value)
-    recordList.value = recordList.value.concat(res.data)
-    max_time.value = res.extra.max_time
-    loading.value = false
-    isLoadingMore.value = false
-    // console.log(res)
-    // console.log(recordList.value)
-    if (!res.extra.has_more) {
+    recordList.value = recordList.value.concat(res?.data || [])
+    if (res?.extra) {
+      max_time.value = res.extra.max_time ?? max_time.value
+      hasMore.value = !!res.extra.has_more
+    } else {
       hasMore.value = false
-      isLoadingMore.value = false
     }
   } catch (error) {
     hasMore.value = false
-    isLoadingMore.value = false
   } finally {
+    loading.value = false
     isLoadingMore.value = false
   }
 }
@@ -76,11 +73,7 @@ const splitArrByType = (arr: ILiveRecordItem[]): IRecordListGroup[] => {
   return result
 }
 
-const recordListGroup = ref<IRecordListGroup[]>()
-watchEffect(() => {
-  recordListGroup.value = splitArrByType(recordList.value)
-  console.log(recordListGroup)
-})
+const recordListGroup = computed(() => splitArrByType(recordList.value))
 </script>
 <template>
   <Loading :show="loading">
@@ -96,7 +89,7 @@ watchEffect(() => {
           v-if="false"
           class="no-show"
         />
-        <template v-if="recordListGroup?.length !== 0">
+        <template v-if="recordListGroup.length !== 0">
           <record-live-item
             v-for="(item, index) in recordListGroup"
             :key="index"
@@ -105,6 +98,13 @@ watchEffect(() => {
           <Loading :show="isLoadingMore" />
           <list-footer v-if="!hasMore" />
         </template>
+        <user-error
+          v-else-if="!loading && !isLoadingMore"
+          icon="empty-list-user"
+          title="暂无内容"
+          desc="暂无直播观看记录"
+          class="no-show"
+        />
       </div>
     </div>
   </Loading>

@@ -35,6 +35,16 @@ interface IUserLiveRecord {
   req_follow: number
   open_id: string
   open_id_str: string
+  /** 主播正在直播时返回的房间信息（含 status=2、title 等） */
+  room_data?: {
+    id?: number | string
+    id_str?: string
+    status?: number
+    owner_user_id?: number
+    title?: string
+    user_count?: number
+    [key: string]: any
+  } | null
 }
 
 export interface ILiveRecordItem {
@@ -67,6 +77,8 @@ export interface ILiveRecordItem {
   user_id: number
   item_log_pb: string
   user_open_id: string
+  /** 主播的直播间 web_rid，用于跳转直播间 */
+  web_rid?: string
 }
 
 interface IExtra {

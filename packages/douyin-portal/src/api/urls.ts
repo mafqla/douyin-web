@@ -95,7 +95,13 @@ export default {
   //用户观看记录
   user_record_video: `/aweme/v1/web/history/read/`,
   user_record_vs: `/aweme/v1/web/lvideo/query/history/`,
-  user_record_live: `/aweme/v1/web/webcast/feed/`,
+  user_record_live: `/aweme/v1/web/webcast/history/feed/`,
+  // 我的页 - 推荐列表（仅互相关注的人可见）
+  user_recommend_list: `/aweme/v1/web/familiar/recommend/feed/`,
+  // 我的页 - 我的预约
+  user_appointment_list: `/aweme/v1/web/user/appointment/list/`,
+  // 我的页 - AI 笔记
+  ai_note_list: `/aweme/v1/web/douyin/select/study/ai_assistant/note/list`,
   //用户页搜索
   user_home_search: `/aweme/v1/web/home/search/item/`,
   //评论
