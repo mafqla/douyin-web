@@ -45,7 +45,8 @@ useTitle(window.location.href)
   align-items: stretch;
   display: flex;
   .bg {
-    background: no-repeat url(/src/assets/test.png) var(--color-bg-b0);
+    // background: no-repeat url(/src/assets/test.png) var(--color-bg-b0);
+    background:  var(--color-bg-b0);
     height: 100vh;
     position: fixed;
     width: 100vw;

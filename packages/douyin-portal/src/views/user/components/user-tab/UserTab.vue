@@ -38,7 +38,7 @@ const paddingStyle = computed(() => {
   if (!isScroll.value) {
     return 'padding: 0px;'
   }
-  if (parentElement.value && sidebarWidth.value && isScroll) {
+  if (parentElement.value && sidebarWidth.value && isScroll.value) {
     // 计算左侧空间大小
     const elementOffsetLeft =
       parentElement.value.offsetLeft + sidebarWidth.value.offsetWidth
@@ -58,6 +58,7 @@ const paddingStyle = computed(() => {
     // 返回样式字符串
     return `padding: 0px ${elementRightSpace}px 0px ${elementOffsetLeft}px;`
   }
+  return 'padding: 0px;'
 })
 
 // 切换标签的处理函数
@@ -100,14 +101,17 @@ const handleTabChange = (tab: string) => {
 @media (max-width: 1240px) {
   .user-tabbar {
     &.scroll {
-      background-image: var(--global-bg-img-thin),
-        linear-gradient(var(--color-bg-b0), var(--color-bg-b0)) !important;
+      // 注释掉带粉色渐变的全局背景图
+      // background-image: var(--global-bg-img-thin),
+      //   linear-gradient(var(--color-bg-b0), var(--color-bg-b0)) !important;
+      background: var(--color-bg-b0) !important;
     }
   }
 }
 .user-tabbar {
-  background-image: var(--global-bg-img), var(--global-bg-img-thin);
-  background-size: 0 0;
+  // 注释掉带粉色渐变的全局背景图
+  // background-image: var(--global-bg-img), var(--global-bg-img-thin);
+  // background-size: 0 0;
 
   width: 100%;
   border-bottom: none;
@@ -117,12 +121,12 @@ const handleTabChange = (tab: string) => {
   position: relative;
 
   &.scroll {
-    background-image: var(--global-bg-img),
-      linear-gradient(var(--color-bg-b0), var(--color-bg-b0));
+    // background-image: var(--global-bg-img),
+    //   linear-gradient(var(--color-bg-b0), var(--color-bg-b0));
     background-color: var(--color-bg-b0);
-    background-size: auto, calc(100% - 500px) 100%;
-    background-position: 0 calc(0px - var(--header-height)), right 0;
-    background-repeat: no-repeat;
+    // background-size: auto, calc(100% - 500px) 100%;
+    // background-position: 0 calc(0px - var(--header-height)), right 0;
+    // background-repeat: no-repeat;
     min-width: 915px;
     top: 60px;
     top: var(--header-height);

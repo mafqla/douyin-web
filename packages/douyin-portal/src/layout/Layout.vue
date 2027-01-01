@@ -198,7 +198,8 @@ watchEffect(() => {
     position: fixed;
   }
   &.scrolled {
-    background: no-repeat url(@/assets/test.png) var(--color-bg-b0);
+    // background: no-repeat url(@/assets/test.png) var(--color-bg-b0);
+    background: var(--color-bg-b0);
     background-position-x: -72px;
   }
 

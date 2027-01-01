@@ -354,6 +354,8 @@ watch(
   --color-bg-b0: rgba(37, 38, 50, 1);
   --color-bg-b1: rgba(37, 38, 50, 1);
   --color-bg-b2: rgba(51, 52, 63, 1);
+  --color-bg-b3: rgba(51, 52, 63, 1);
+  --container-bg: rgba(255, 255, 255, 0.06);
   --color-bg-b1-white: rgba(37, 38, 50, 1);
   --color-text-t0: rgba(255, 255, 255, 1);
   --color-text-t1: rgba(255, 255, 255, 0.9);
