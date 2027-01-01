@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
 import apis from '@/api/apis'
-import type { ICollectsItem } from '@/api/tyeps/request_response/userCollectsListRes'
-import type { IAwemeInfo } from '@/api/tyeps/common/aweme'
-import type { IMixDetailInfo } from '@/api/tyeps/request_response/mixDetailRes'
-import type { IMixInfo } from '@/api/tyeps/common/mix'
+import type { ICollectsItem } from '@/api/types/request-response/userCollectsListRes'
+import type { IAwemeInfo } from '@/api/types/common/aweme'
+import type { IMixDetailInfo } from '@/api/types/request-response/mixDetailRes'
+import type { IMixInfo } from '@/api/types/common/mix'
 
 // 侧边栏 tab 类型
 export type SidebarTabType =

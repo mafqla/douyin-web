@@ -1,7 +1,7 @@
-import { withInstall } from '../utils/with-install'
-import Button from './button.vue'
-import ButtonGroup from './button-group.vue'
-import SplitButtonGroup from './split-button-group.vue'
+import { withInstall } from '../utils/withInstall'
+import Button from './Button.vue'
+import ButtonGroup from './ButtonGroup.vue'
+import SplitButtonGroup from './SplitButtonGroup.vue'
 
 // 使用 withInstall 包装组件，添加 install 方法
 export const DyButton = withInstall(Button)

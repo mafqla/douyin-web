@@ -1,5 +1,5 @@
-import type { TextExtraItem } from '@/api/tyeps/request_response/commentListRes'
-import emojiList from '@/components/common/dy-input/emojiList'
+import type { TextExtraItem } from '@/api/types/request-response/commentListRes'
+import emojiList from '@/components/base/dy-input/emojiList'
 
 /** 评论内容解析后的片段，由模板渲染，不再拼接 HTML 字符串 */
 export type CommentSegment =

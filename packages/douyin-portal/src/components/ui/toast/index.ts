@@ -1,5 +1,5 @@
 import { createApp, reactive, h, type App } from 'vue'
-import ToastContainer from './toast-container.vue'
+import ToastContainer from './ToastContainer.vue'
 import type {
   ToastOptions,
   ToastConfig,

@@ -50,7 +50,7 @@ export type {
 export type { ToastOptions, ToastConfig, ToastType, ToastTheme } from './toast'
 
 // 导出工具函数
-export { withInstall, withPrefix, COMPONENT_PREFIX } from './utils/with-install'
+export { withInstall, withPrefix, COMPONENT_PREFIX } from './utils/withInstall'
 
 // 默认导出插件
 export default {

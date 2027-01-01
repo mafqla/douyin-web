@@ -1,5 +1,5 @@
 import { Plugin, type IPluginOptions } from 'xgplayer'
-import { liveGiftSettingStore } from '@/stores/live-gift-setting'
+import { liveGiftSettingStore } from '@/stores/liveGiftSetting'
 import './index.scss'
 
 const { POSITIONS } = Plugin

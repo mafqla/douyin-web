@@ -1,5 +1,5 @@
-import { withInstall } from '../utils/with-install'
-import Popover from './popover.vue'
+import { withInstall } from '../utils/withInstall'
+import Popover from './Popover.vue'
 
 export const DyPopover = withInstall(Popover)
 

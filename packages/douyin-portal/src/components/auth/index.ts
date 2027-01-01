@@ -1,3 +1,3 @@
-import login from './login/login.vue'
+import login from './login/Login.vue'
 
 export { login }

@@ -1,5 +1,5 @@
 import apis from '@/api/apis'
-import type { IComments } from '@/api/tyeps/request_response/commentListRes'
+import type { IComments } from '@/api/types/request-response/commentListRes'
 import { defineStore } from 'pinia'
 
 export const commentStore = defineStore('comment', {

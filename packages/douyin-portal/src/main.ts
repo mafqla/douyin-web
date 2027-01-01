@@ -5,9 +5,9 @@ import App from './App.vue'
 import router from './router'
 
 // import './assets/main.css'
-import '@/assets/styles/main.scss'
+import '@/styles/main.scss'
 // 使用svg
-import { SvgIcon, Loading } from '@/components/common'
+import { SvgIcon, Loading } from '@/components/base'
 import 'virtual:svg-icons-register'
 //pinia持久化
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'

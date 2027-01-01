@@ -100,7 +100,7 @@ export default defineConfig(({ command, mode }) => {
     css: {
       preprocessorOptions: {
         scss: {
-          additionalData: `@use "@/assets/styles/mixin.scss" as *; @use "@/assets/styles/variables.scss" as *; `
+          additionalData: `@use "@/styles/mixin.scss" as *; @use "@/styles/variables.scss" as *; `
         }
       }
     },

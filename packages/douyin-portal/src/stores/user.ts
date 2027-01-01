@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { videoStore } from './videos'
 import apis from '@/api/apis'
-import type { IUserDetailRes } from '@/api/tyeps/request_response/userDetailRes'
+import type { IUserDetailRes } from '@/api/types/request-response/userDetailRes'
 
 export const userStore = defineStore('user', {
   state: () => ({

@@ -1,92 +1,92 @@
 import request from './request'
-import type { IMixInfo } from './tyeps/common/mix'
+import type { IMixInfo } from './types/common/mix'
 import type {
   IFollowerParams,
   IFollowingParams
-} from './tyeps/request_params/followParams'
-import type { searchParams } from './tyeps/request_params/searchParams'
-import type { IUserHomeSearchParams } from './tyeps/request_params/userHomeSearchParams'
-import type { IuserLikeParams } from './tyeps/request_params/userLikeParams'
-import type { IuserPostParams } from './tyeps/request_params/userPostParams'
+} from './types/request-params/followParams'
+import type { searchParams } from './types/request-params/searchParams'
+import type { IUserHomeSearchParams } from './types/request-params/userHomeSearchParams'
+import type { IuserLikeParams } from './types/request-params/userLikeParams'
+import type { IuserPostParams } from './types/request-params/userPostParams'
 import type {
   ICommentListRes,
   ICommentReplyRes
-} from './tyeps/request_response/commentListRes'
-import type { FooterLinksRes } from './tyeps/request_response/footerLinksRes'
-import type { IhomeFeedRes } from './tyeps/request_response/homeFeedRes'
-import type { HotSearchRes } from './tyeps/request_response/hotSearchRes'
-import type { ILiveRecordRes } from './tyeps/request_response/liveRecordRes'
-import type { IrecommendFeedRes } from './tyeps/request_response/recommendFeed'
-import type { IRelatedVideoRes } from './tyeps/request_response/relatedVideoRes'
+} from './types/request-response/commentListRes'
+import type { FooterLinksRes } from './types/request-response/footerLinksRes'
+import type { IhomeFeedRes } from './types/request-response/homeFeedRes'
+import type { HotSearchRes } from './types/request-response/hotSearchRes'
+import type { ILiveRecordRes } from './types/request-response/liveRecordRes'
+import type { IrecommendFeedRes } from './types/request-response/recommendFeed'
+import type { IRelatedVideoRes } from './types/request-response/relatedVideoRes'
 import type {
   SearchLiveResponse,
   SearchResponse,
   SearchUserResponse,
   searchSuggestResponse
-} from './tyeps/request_response/searchResponse'
-import type { ISearchSugRes } from './tyeps/request_response/searchSugRes'
-import type { IUserCollectFloderDetail } from './tyeps/request_response/userCollectFloderDetailRes'
-import type { IUserCollectsListRes } from './tyeps/request_response/userCollectsListRes'
-import type { IUserCollectMusicRes } from './tyeps/request_response/userCollectMusicRes'
-import type { IUserCollectVideo } from './tyeps/request_response/userCollectVideoRes'
-import type { IUserDetailRes } from './tyeps/request_response/userDetailRes'
-import type { IUserHomeSearchRes } from './tyeps/request_response/userHomeSearchRes'
-import type { IUserLikeRes } from './tyeps/request_response/userLikeRes'
-import type { IUserPostRes } from './tyeps/request_response/userPostRes'
-import type { IUserVisitedListRes } from './tyeps/request_response/userVisitedListRes'
-import type { IVideoDetailRes } from './tyeps/request_response/videoDetailRes'
-import type { IVideoRecordRes } from './tyeps/request_response/videoRecordRes'
-import type { IVsRecordRes } from './tyeps/request_response/vsRecord'
-import type { IWatchLaterListRes } from './tyeps/request_response/watchLaterListRes'
+} from './types/request-response/searchResponse'
+import type { ISearchSugRes } from './types/request-response/searchSugRes'
+import type { IUserCollectFloderDetail } from './types/request-response/userCollectFloderDetailRes'
+import type { IUserCollectsListRes } from './types/request-response/userCollectsListRes'
+import type { IUserCollectMusicRes } from './types/request-response/userCollectMusicRes'
+import type { IUserCollectVideo } from './types/request-response/userCollectVideoRes'
+import type { IUserDetailRes } from './types/request-response/userDetailRes'
+import type { IUserHomeSearchRes } from './types/request-response/userHomeSearchRes'
+import type { IUserLikeRes } from './types/request-response/userLikeRes'
+import type { IUserPostRes } from './types/request-response/userPostRes'
+import type { IUserVisitedListRes } from './types/request-response/userVisitedListRes'
+import type { IVideoDetailRes } from './types/request-response/videoDetailRes'
+import type { IVideoRecordRes } from './types/request-response/videoRecordRes'
+import type { IVsRecordRes } from './types/request-response/vsRecord'
+import type { IWatchLaterListRes } from './types/request-response/watchLaterListRes'
 import type {
   IUserRecommendRes,
   IUserAppointmentRes,
   IAiNoteListRes
-} from './tyeps/request_response/myPageRes'
-import type { IImRelationRes } from './tyeps/request_response/imRelationRes'
-import type { IImRelationParams } from './tyeps/request_params/imRelationParams'
+} from './types/request-response/myPageRes'
+import type { IImRelationRes } from './types/request-response/imRelationRes'
+import type { IImRelationParams } from './types/request-params/imRelationParams'
 import type {
   IImConversationsRes,
   IImContactsRes,
   IImCreateConversationRes,
   IImMessagesRes,
   IImSendMessageRes
-} from './tyeps/request_response/imMessageRes'
+} from './types/request-response/imMessageRes'
 import type {
   IImConversationsParams,
   IImContactsParams,
   IImMessagesParams,
   IImSendMessageParams
-} from './tyeps/request_params/imMessageParams'
+} from './types/request-params/imMessageParams'
 import type {
   IAtListRes,
   IAtListParams
-} from './tyeps/request_response/atListRes'
-import type { ISeriesListRes } from './tyeps/request_response/seriesListRes'
-import type { IPrivateAwemeRes } from './tyeps/request_response/privateAwemeRes'
+} from './types/request-response/atListRes'
+import type { ISeriesListRes } from './types/request-response/seriesListRes'
+import type { IPrivateAwemeRes } from './types/request-response/privateAwemeRes'
 import type {
   IFriendFeedParams,
   IFriendFeedRes
-} from './tyeps/request_params/friendFeedParams'
+} from './types/request-params/friendFeedParams'
 import type {
   IFriendRecommendParams,
   IFriendRecommendRes
-} from './tyeps/request_params/friendRecommendParams'
-import type { IFollowFeedRes } from './tyeps/request_response/followFeedRes'
-import type { IFollowFeedParams } from './tyeps/request_params/followFeedParams'
-import type { IFollowingListRes } from './tyeps/request_response/followingListRes'
-import type { IFollowerListRes } from './tyeps/request_response/followerListRes'
-import type { IFollowLiveFeedRes } from './tyeps/request_response/followLiveFeedRes'
-import type { IMusicDetailRes } from './tyeps/request_response/musicDetailRes'
-import type { IQrcodeParams } from './tyeps/request_params/qrcodeParams'
-import type { IQrcodeRes } from './tyeps/request_response/qrcodeRes'
+} from './types/request-params/friendRecommendParams'
+import type { IFollowFeedRes } from './types/request-response/followFeedRes'
+import type { IFollowFeedParams } from './types/request-params/followFeedParams'
+import type { IFollowingListRes } from './types/request-response/followingListRes'
+import type { IFollowerListRes } from './types/request-response/followerListRes'
+import type { IFollowLiveFeedRes } from './types/request-response/followLiveFeedRes'
+import type { IMusicDetailRes } from './types/request-response/musicDetailRes'
+import type { IQrcodeParams } from './types/request-params/qrcodeParams'
+import type { IQrcodeRes } from './types/request-response/qrcodeRes'
 import type {
   IPassportQrcodeRes,
   IPassportCheckQrconnectRes,
   IPassportAccountInfoRes,
   IPassportSendCodeRes,
   IPassportSmsLoginRes
-} from './tyeps/request_response/passportRes'
+} from './types/request-response/passportRes'
 import type {
   INoticeListParams,
   INoticeListRes,
@@ -99,7 +99,7 @@ import type {
   IFavoriteListParams,
   IFavoriteListRes,
   INoticeDelRes
-} from './tyeps/request_response/noticeRes'
+} from './types/request-response/noticeRes'
 import type {
   ICommonRes,
   IChallengeInfo,
@@ -108,14 +108,14 @@ import type {
   ISeriesDetailRes,
   ISeriesAwemeRes,
   IMusicAwemeRes
-} from './tyeps/request_response/commonRes'
+} from './types/request-response/commonRes'
 
 import urls from './urls'
-import type { IuserLocatePostParams } from './tyeps/request_params/userLocatePostParams'
-import type { IUserMixDetailParams } from './tyeps/request_params/userMixDetailParams'
-import type { IMixDetailRes } from './tyeps/request_response/mixDetailRes'
-import type { IMixListRes } from './tyeps/request_response/mixListRes'
-import type { IUserMixDetailRes } from './tyeps/request_response/userMixDetailRes'
+import type { IuserLocatePostParams } from './types/request-params/userLocatePostParams'
+import type { IUserMixDetailParams } from './types/request-params/userMixDetailParams'
+import type { IMixDetailRes } from './types/request-response/mixDetailRes'
+import type { IMixListRes } from './types/request-response/mixListRes'
+import type { IUserMixDetailRes } from './types/request-response/userMixDetailRes'
 
 export default {
   /**

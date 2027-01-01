@@ -3,7 +3,7 @@
 </template>
 
 <script setup lang="ts">
-import useTheme from '@/hooks/useTheme'
+import useTheme from '@/composables/useTheme'
 import {} from 'vue'
 import { userStore } from './stores/user'
 useTheme()

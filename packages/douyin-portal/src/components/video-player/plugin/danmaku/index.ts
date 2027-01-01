@@ -7,7 +7,7 @@ import './index.scss'
 import {
   LiveDanmakuPanelController,
   renderLiveDanmakuPanel
-} from './live-setting'
+} from './liveSetting'
 
 const { POSITIONS } = Plugin
 

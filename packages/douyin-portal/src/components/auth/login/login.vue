@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import qrLogin from './qr-login.vue'
-import codeLogin from './code-login.vue'
-import passwordLogin from './password-login.vue'
+import qrLogin from './QrLogin.vue'
+import codeLogin from './CodeLogin.vue'
+import passwordLogin from './PasswordLogin.vue'
 
 const emit = defineEmits<{
   (e: 'close'): void

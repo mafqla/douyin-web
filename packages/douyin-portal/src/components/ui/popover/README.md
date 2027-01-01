@@ -229,7 +229,7 @@ HoverDropdown 是基于 Popover 组件封装的悬停下拉菜单组件，保持
 ## 引入方式
 
 ```typescript
-import HoverDropdown from '@/components/common/hover-dropdown/index.vue'
+import HoverDropdown from '@/components/common/hover-dropdown/HoverDropdown.vue'
 // 或
 import { HoverDropdown } from '@/components/common'
 ```
