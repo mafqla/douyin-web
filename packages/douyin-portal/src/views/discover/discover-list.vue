@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import { ListFooter, Loading } from '@/components/common'
@@ -36,8 +36,8 @@ const skeletonCount = 12
 // 容器引用
 const gridRef = ref<HTMLElement | null>(null)
 
-// 虚拟列表
-const { shouldRenderContent, isNearBottom, updateScrollState } = useVirtualGrid(
+// 虚拟列表只用于计算滚动位置与接近底部状态，卡片全部渲染，避免未渲染占位元素塌陷导致滚动跳动
+const { isNearBottom, updateScrollState } = useVirtualGrid(
   videoList,
   gridRef,
   {
@@ -47,13 +47,6 @@ const { shouldRenderContent, isNearBottom, updateScrollState } = useVirtualGrid(
     loadMoreThreshold: 1500
   }
 )
-
-// 判断是否应该渲染内容（前 5 个始终渲染，解决大屏首项跨行高度计算问题）
-const shouldRender = (index: number): boolean => {
-  // 前 5 个元素始终渲染，确保大屏幕下首项跨行布局正常
-  if (index < 5) return true
-  return shouldRenderContent(index)
-}
 
 // 监听接近底部，自动加载更多
 watch(isNearBottom, (nearBottom) => {
@@ -74,10 +67,12 @@ const checkAndLoadMore = async () => {
 }
 
 // 获取视频列表
+let requestSeq = 0
 const fetchVideoList = async (isRefresh = false) => {
-  if (loading.value) return
+  if (loading.value && !isRefresh) return
   if (!hasMore.value && !isRefresh) return
 
+  const requestId = ++requestSeq
   loading.value = true
   loadError.value = false
 
@@ -89,6 +84,8 @@ const fetchVideoList = async (isRefresh = false) => {
 
   try {
     const res = await apis.homeFeed(20, refreshIndex.value, props.tagId)
+    // 刷新会产生新请求，忽略过期响应
+    if (requestId !== requestSeq) return
     if (res.status_code === 0) {
       const newList = res.aweme_list || []
       if (isRefresh) {
@@ -106,11 +103,14 @@ const fetchVideoList = async (isRefresh = false) => {
       emit('error')
     }
   } catch (error) {
+    if (requestId !== requestSeq) return
     console.error('获取视频列表失败:', error)
     loadError.value = true
     emit('error')
   } finally {
-    loading.value = false
+    if (requestId === requestSeq) {
+      loading.value = false
+    }
   }
 }
 
@@ -121,6 +121,11 @@ const loadMore = () => {
 
 // 重试加载
 const retry = () => {
+  fetchVideoList(true)
+}
+
+// 刷新并重新加载
+const refresh = () => {
   fetchVideoList(true)
 }
 
@@ -168,6 +173,29 @@ const handleModalClose = async (currentAwemeId: string) => {
   }, 50)
 }
 
+// 大屏（>=1536px）首卡跨 3 列 2 行，使用内嵌自动播放视频
+const isWideScreen = ref(false)
+let wideMediaQuery: MediaQueryList | null = null
+const handleWideScreenChange = () => {
+  isWideScreen.value = Boolean(wideMediaQuery?.matches)
+}
+
+// 鼠标悬停/触碰其他子项时暂停首卡自动播放，离开后恢复
+const hoveredItemIndex = ref<number | null>(null)
+const handleItemMouseEnter = (index: number) => {
+  hoveredItemIndex.value = index
+}
+const handleItemMouseLeave = (index: number) => {
+  if (hoveredItemIndex.value === index) {
+    hoveredItemIndex.value = null
+  }
+}
+const featuredActive = computed(
+  () =>
+    !showModal.value &&
+    (hoveredItemIndex.value === null || hoveredItemIndex.value === 0)
+)
+
 // 监听 tagId 变化，重新加载数据
 watch(
   () => props.tagId,
@@ -178,13 +206,23 @@ watch(
 
 // 初始化
 onMounted(() => {
+  if (typeof window !== 'undefined') {
+    wideMediaQuery = window.matchMedia('(min-width: 1536px)')
+    isWideScreen.value = wideMediaQuery.matches
+    wideMediaQuery.addEventListener('change', handleWideScreenChange)
+  }
   fetchVideoList()
+})
+
+onBeforeUnmount(() => {
+  wideMediaQuery?.removeEventListener('change', handleWideScreenChange)
 })
 
 // 暴露方法给父组件
 defineExpose({
   loadMore,
-  retry
+  retry,
+  refresh
 })
 </script>
 
@@ -211,9 +249,10 @@ defineExpose({
             :key="video.aweme_id"
             :data-aweme-id="video.aweme_id"
             class="virtual-item"
+            @mouseenter="handleItemMouseEnter(index)"
+            @mouseleave="handleItemMouseLeave(index)"
           >
             <waterfall-item
-              v-if="shouldRender(index)"
               :videoId="video.aweme_id"
               :videoImg="video.video?.cover?.url_list?.[0] || ''"
               :videoUrl="video.video?.play_addr?.url_list || []"
@@ -230,6 +269,8 @@ defineExpose({
               :cellRoom="video.cell_room"
               :authorAvatar="video.author?.avatar_thumb?.url_list?.[0] || ''"
               :authorId="video.author?.uid || ''"
+              :featured="index === 0 && isWideScreen"
+              :featuredActive="featuredActive"
               @click="handleVideoClick(video.aweme_id)"
             />
           </div>
@@ -288,19 +329,21 @@ defineExpose({
     grid-template-columns: repeat(4, minmax(310px, 1fr));
   }
 
-  // 大屏幕 5 列
-  @media (min-width: 1850px) {
-    grid-template-columns: repeat(5, minmax(310px, 1fr));
-
-    // 第一个 virtual-item 跨 3 列 2 行
+  // 首卡跨 3 列 2 行（与抖音网页版一致，>=1536px 开始展示大首卡）
+  @media (min-width: 1536px) {
     & > .virtual-item:first-child {
       grid-area: span 2 / span 3;
     }
   }
+
+  // 大屏幕 5 列
+  @media (min-width: 1850px) {
+    grid-template-columns: repeat(5, minmax(310px, 1fr));
+  }
 }
 
-// 大屏幕下第一个元素的视频区域样式（单独处理避免 :deep 问题）
-@media (min-width: 1850px) {
+// 大屏首卡视频区域样式（单独处理避免 :deep 问题）
+@media (min-width: 1536px) {
   .video-grid > .virtual-item:first-child {
     :deep(.item-video) {
       aspect-ratio: unset;

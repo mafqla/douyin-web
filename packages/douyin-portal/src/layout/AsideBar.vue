@@ -173,6 +173,7 @@ const navMenuList = computed<MenuItem[]>(() => {
 const refreshableMenuPath = computed(() => {
   const path = currentRoute.path
   if (path === '/') return '/'
+  if (path === '/discover') return '/discover'
   if (path === '/live' || path.startsWith('/categorynew/')) return '/live'
   if (path === '/vs' || path.startsWith('/vschannel/')) return '/vs'
   if (path === '/series') return '/series'

@@ -205,8 +205,8 @@ const refreshLiveStream = () => {
 
 <style lang="scss" scoped>
 .item-video {
-  // 使用 aspect-ratio 替代 padding-top，更可靠的宽高比控制
-  aspect-ratio: 4 / 3;
+  // 精选页普通卡片缩略图为 16:9，与首卡 16:9 视频和两行高度对齐
+  aspect-ratio: 16 / 9;
   position: relative;
   width: 100%;
   border-radius: 12px;

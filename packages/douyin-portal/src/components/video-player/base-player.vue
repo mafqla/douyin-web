@@ -74,6 +74,8 @@ interface PlayerProps {
   hasNext?: boolean
   clearKey?: ClearKeyDrmConfig | null
   chapterInfo?: IVideoChapterInfo | null
+  // 指定初始化时的静音状态（true 静音 / false 非静音）；不传则沿用已保存的全局设置
+  presetMuted?: boolean | null
 }
 const props = withDefaults(defineProps<PlayerProps>(), {
   url: '',
@@ -92,7 +94,8 @@ const props = withDefaults(defineProps<PlayerProps>(), {
   roomMode: false,
   hasNext: false,
   clearKey: null,
-  chapterInfo: null
+  chapterInfo: null,
+  presetMuted: null
 })
 // const player = ref<any>(null)
 const uniqueId = uuidv4()
@@ -377,9 +380,16 @@ const handleSourceError = () => {
 }
 const initPlayer = () => {
   xgPlayer = new Player(playerOptions.value)
-  // 恢复保存的静音状态
-  if (xgPlayer && playerSetting.muted) {
-    xgPlayer.muted = true
+  if (xgPlayer) {
+    if (props.presetMuted === true) {
+      xgPlayer.muted = true
+    } else if (props.presetMuted === false) {
+      // 精选页非首卡预览独立设置默认非静音，不沿用全局静音状态
+      xgPlayer.muted = false
+    } else if (playerSetting.muted) {
+      // 恢复保存的静音状态
+      xgPlayer.muted = true
+    }
   }
   if (isClearKeyMode && drmMediaSource && xgPlayer && props.clearKey) {
     const videoElement = (xgPlayer as any).media as HTMLVideoElement
@@ -643,12 +653,25 @@ onMounted(() => {
     if (xgPlayer) {
       isUpdatingFromPlayer = true
       playerSetting.setVolume(xgPlayer.volume)
-      playerSetting.setMuted(xgPlayer.muted)
+      // presetMuted 为 true/false 的预览类播放器（精选首卡/列表 hover 预览）不把静音状态写回全局设置
+      if (props.presetMuted === null) {
+        playerSetting.setMuted(xgPlayer.muted)
+      }
       // 下一个 tick 后重置标志位
       setTimeout(() => {
         isUpdatingFromPlayer = false
       }, 0)
     }
+  })
+  // 浏览器禁止有声自动播放时，预览卡片回退为静音继续播放，避免 hover 后画面不播放
+  xgPlayer.on(Events.AUTOPLAY_PREVENTED, () => {
+    if (isDestroyed || !xgPlayer || props.presetMuted !== false) return
+    xgPlayer.muted = true
+    // xgplayer 在 emit 之后还会执行 pause/setState，延后一帧重新播放
+    setTimeout(() => {
+      if (isDestroyed || !xgPlayer) return
+      xgPlayer.play().catch(() => {})
+    }, 0)
   })
   xgPlayer.usePluginHooks('progresspreview', 'previewClick', (plugin, time) => {
     console.log('...args', time)

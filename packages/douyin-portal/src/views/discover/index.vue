@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { UserTab } from '@/components/user'
 import ErrorPage from '@/components/common/error-page/index.vue'
 import DiscoverList from './discover-list.vue'
+import { videosCtrolStore } from '@/stores/videos-control'
 
 // Tab 配置
 interface TabItem {
@@ -48,6 +49,27 @@ const currentTagId = computed(() => {
 
 // discover-list 组件 ref
 const discoverListRef = ref<InstanceType<typeof DiscoverList> | null>(null)
+const control = videosCtrolStore()
+
+// 刷新当前精选列表（侧边栏刷新按钮触发）
+const refreshDiscover = async () => {
+  loadError.value = false
+  const contentEl = document.querySelector(
+    '.discover-tab-content'
+  ) as HTMLElement | null
+  contentEl?.scrollTo(0, 0)
+  await nextTick()
+  discoverListRef.value?.refresh()
+  updateScrollState()
+}
+
+// 监听侧边栏刷新版本号变化
+watch(
+  () => control.refreshVersion,
+  () => {
+    refreshDiscover()
+  }
+)
 
 // Tab 切换
 const handleTabChange = (tabId: string) => {
