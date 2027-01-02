@@ -7,6 +7,13 @@ import { toMediaProxyUrl } from '@/utils/mediaProxy'
 import VideoComment from '@/components/video/video-comment/VideoComment.vue'
 import RelatedVideoItem from '@/views/video/components/RelatedVideoItem.vue'
 import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
+import {
+  getPaidBadgeText,
+  getPaidMaskText,
+  getPaidUnlockText,
+  getSeriesPurchaseUrl,
+  isPaidLockedAweme
+} from '@/utils/seriesPaid'
 
 interface SeriesEpisode {
   awemeId: string
@@ -17,6 +24,7 @@ interface SeriesEpisode {
   diggCount: number
   diggText: string
   createTime: number
+  locked: boolean
   raw: any
 }
 
@@ -156,6 +164,20 @@ const currentIndex = computed(() => {
 
 const currentAweme = computed(() => currentEpisode.value?.raw || null)
 
+const isCurrentEpisodeLocked = computed(() =>
+  Boolean(currentEpisode.value?.locked)
+)
+const paidMaskText = computed(() =>
+  getPaidMaskText(currentEpisode.value?.raw || currentAweme.value)
+)
+const paidUnlockText = computed(() =>
+  getPaidUnlockText(
+    currentEpisode.value?.raw || currentAweme.value,
+    seriesInfo.value || currentEpisode.value?.raw?.series_info
+  )
+)
+const paidBadgeLabel = computed(() => getPaidBadgeText(seriesInfo.value))
+
 const author = computed(() => currentAweme.value?.author || seriesInfo.value?.author || {})
 const authorUid = computed(() => String(author.value?.uid || ''))
 const authorName = computed(() => String(author.value?.nickname || ''))
@@ -193,6 +215,7 @@ const authorDateText = computed(() => {
 })
 
 const videoUrl = computed(() => {
+  if (isCurrentEpisodeLocked.value) return ''
   const aw = currentAweme.value
   const video = aw?.video || {}
   const raw =
@@ -284,6 +307,7 @@ function normalizeEpisode(item: any): SeriesEpisode {
     diggCount: digg,
     diggText: formatCount(digg) || '0',
     createTime: Number(item?.create_time || 0),
+    locked: isPaidLockedAweme(item),
     raw: item
   }
 }
@@ -398,6 +422,10 @@ function autoScrollActiveEpisode() {
 }
 
 function attemptAutoplay() {
+  if (isCurrentEpisodeLocked.value) {
+    playing.value = false
+    return
+  }
   const video = videoRef.value
   if (!video || !videoUrl.value) return
   video.muted = volumeMuted.value
@@ -519,6 +547,7 @@ function goNextEpisode() {
 }
 
 function togglePlay() {
+  if (isCurrentEpisodeLocked.value) return
   const video = videoRef.value
   if (!video || !videoUrl.value) return
   if (video.paused) {
@@ -566,12 +595,25 @@ function handleEnded() {
 }
 
 function handleVideoError() {
-  if (!videoUrl.value) return
+  if (isCurrentEpisodeLocked.value || !videoUrl.value) return
   videoError.value = '视频加载失败，请切换选集或稍后重试'
   playing.value = false
 }
 
+function openPurchase() {
+  const url = getSeriesPurchaseUrl(
+    seriesId.value,
+    seriesInfo.value || currentEpisode.value?.raw?.series_info
+  )
+  if (!url) {
+    showToast('请在抖音客户端购买后观看')
+    return
+  }
+  window.open(url, '_blank', 'noopener,noreferrer')
+}
+
 function handleSeek(e: Event) {
+  if (isCurrentEpisodeLocked.value) return
   const input = e.target as HTMLInputElement
   const percent = Number(input.value)
   const video = videoRef.value
@@ -790,6 +832,7 @@ onBeforeUnmount(() => {
       <div class="sd-stage">
         <div class="sd-video-box">
           <video
+            v-if="!isCurrentEpisodeLocked"
             ref="videoRef"
             class="sd-video"
             :src="videoUrl"
@@ -806,12 +849,33 @@ onBeforeUnmount(() => {
             @ended="handleEnded"
             @error="handleVideoError"
           ></video>
+          <div
+            v-else
+            class="sd-paid-cover"
+            :style="posterUrl ? { backgroundImage: `url(${posterUrl})` } : undefined"
+          ></div>
 
           <div v-if="videoError" class="sd-video-mask">
             <span>{{ videoError }}</span>
           </div>
 
-          <div v-if="!playing && !videoError && videoUrl" class="sd-big-play" @click.stop="togglePlay">
+          <div v-if="isCurrentEpisodeLocked" class="sd-paywall">
+            <div class="sd-paywall-inner">
+              <div class="sd-paywall-lock">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none">
+                  <rect x="5" y="10" width="14" height="10" rx="2.4" fill="currentColor" />
+                  <path d="M8 10V7.8a4 4 0 018 0V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="sd-paywall-title">{{ paidMaskText }}</div>
+              <div class="sd-paywall-desc">本集为付费内容，购买后可观看完整剧集</div>
+              <button type="button" class="sd-paywall-btn" @click.stop="openPurchase">
+                {{ paidUnlockText }}
+              </button>
+            </div>
+          </div>
+
+          <div v-if="!isCurrentEpisodeLocked && !playing && !videoError && videoUrl" class="sd-big-play" @click.stop="togglePlay">
             <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor">
               <path d="M8 5.5v13l11-6.5-11-6.5z" />
             </svg>
@@ -915,7 +979,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="sd-controls" @click.stop>
+        <div class="sd-controls" :class="{ 'is-locked': isCurrentEpisodeLocked }" @click.stop>
           <div class="sd-progress-row">
             <input
               class="sd-progress"
@@ -924,6 +988,7 @@ onBeforeUnmount(() => {
               max="100"
               step="0.01"
               :value="progressPercent"
+              :disabled="isCurrentEpisodeLocked"
               :style="{ '--progress': `${progressPercent}%` }"
               @input="handleSeek"
             />
@@ -1062,6 +1127,8 @@ onBeforeUnmount(() => {
                 :videoDuration="formatMs(ep.durationMs)"
                 :likeCount="ep.diggText"
                 :isPlaying="ep.awemeId === currentAwemeId"
+                :badgeText="ep.locked ? paidBadgeLabel : ''"
+                :locked="ep.locked"
                 :disableLink="true"
                 @click="onEpisodeClick(ep)"
               />
@@ -1294,6 +1361,82 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
+.sd-paid-cover {
+  position: absolute;
+  inset: 0;
+  background-color: #000;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.55) blur(1px);
+  transform: scale(1.02);
+}
+
+.sd-paywall {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 76px;
+  box-sizing: border-box;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+.sd-paywall-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  max-width: 250px;
+}
+
+.sd-paywall-lock {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 221, 153, 0.16);
+  color: #ffdd99;
+  border: 1px solid rgba(255, 221, 153, 0.35);
+  margin-bottom: 14px;
+}
+
+.sd-paywall-title {
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+}
+
+.sd-paywall-desc {
+  margin-top: 7px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.sd-paywall-btn {
+  margin-top: 16px;
+  height: 36px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 6px;
+  background: #ffdd99;
+  color: #703a17;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: #ffe7b8;
+  }
+}
+
 .sd-video-mask {
   position: absolute;
   inset: 0;
@@ -1499,6 +1642,17 @@ onBeforeUnmount(() => {
   padding: 0 12px 4px;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.5) 40%, rgba(0, 0, 0, 0.78) 100%);
   color: #fff;
+
+  &.is-locked {
+    .sd-progress,
+    .sd-danmaku,
+    .sd-controls-right,
+    .sd-ctrl-btn:first-child {
+      opacity: 0.4;
+      pointer-events: none;
+      cursor: default;
+    }
+  }
 }
 
 .sd-progress-row {

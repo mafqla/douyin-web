@@ -21,6 +21,12 @@ import { Toast } from '@/components/ui/toast'
 import { parseVideoChapters } from '@/utils/videoChapter'
 import VideoContextMenu from '@/components/video/video-context-menu/VideoContextMenu.vue'
 import AiRecognizeButton from '@/components/video/ai-douyin/AiRecognizeButton.vue'
+import {
+  getPaidMaskText,
+  getPaidUnlockText,
+  getSeriesPurchaseUrl,
+  isPaidLockedAweme
+} from '@/utils/seriesPaid'
 
 const currentVideoStore = useCurrentVideoStore()
 const sidebarStore = useSidebarStore()
@@ -61,10 +67,37 @@ watch(
   { flush: 'sync' }
 )
 
+const isPaidLocked = computed(() =>
+  isPaidLockedAweme(props.awemeInfo)
+)
+const paidMaskText = computed(() => getPaidMaskText(props.awemeInfo))
+const seriesInfoOfAweme = computed<any>(
+  () => (props.awemeInfo as any)?.series_info || null
+)
+const paidUnlockText = computed(() =>
+  getPaidUnlockText(props.awemeInfo, seriesInfoOfAweme.value)
+)
+const paidCoverUrl = computed(
+  () => props.awemeInfo?.video?.cover?.url_list?.[0] || ''
+)
+const paidPurchaseUrl = computed(() =>
+  getSeriesPurchaseUrl(
+    String(seriesInfoOfAweme.value?.series_id || ''),
+    seriesInfoOfAweme.value
+  )
+)
+const openPaidPurchase = () => {
+  if (!paidPurchaseUrl.value) {
+    Toast.info('请在抖音客户端购买后观看')
+    return
+  }
+  window.open(paidPurchaseUrl.value, '_blank', 'noopener,noreferrer')
+}
+
 watch(
   () => props.awemeInfo,
   (newVideo) => {
-    if (newVideo && isPlay.value) {
+    if (newVideo && isPlay.value && !isPaidLockedAweme(newVideo)) {
       // swiper播放器使用detail_inbox_rex场景
       currentVideoStore.setScene('detail_inbox_rex')
       currentVideoStore.setCurrentVideo(newVideo)
@@ -75,12 +108,13 @@ watch(
 
 // 监听播放状态变化
 watch(isPlay, (playing) => {
-  if (playing && props.awemeInfo) {
+  if (playing && props.awemeInfo && !isPaidLocked.value) {
     currentVideoStore.setScene('detail_inbox_rex')
     currentVideoStore.setCurrentVideo(props.awemeInfo)
   }
 })
 const awemeUrl = computed(() => {
+  if (isPaidLocked.value) return []
   if (
     props.awemeInfo?.is_live_photo === 1 &&
     props.awemeInfo?.images?.[0]?.video
@@ -248,7 +282,11 @@ const handlePlayerPause = () => {
 }
 
 const showRecognizeButton = computed(
-  () => props.isPlay && isVideoPaused.value && !isImageGallery.value
+  () =>
+    props.isPlay &&
+    isVideoPaused.value &&
+    !isImageGallery.value &&
+    !isPaidLocked.value
 )
 
 // 打开侧边栏 AI抖音 tab（点击头像上方 AI 入口或暂停时的“识别画面”）
@@ -298,7 +336,7 @@ const thumbnail = computed(() => {
     >
       <div class="slide-video">
         <BasePlayer
-          v-if="!isImageGallery"
+          v-if="!isImageGallery && !isPaidLocked"
           ref="playerRef"
           :key="props.awemeInfo.aweme_id"
           :url="awemeUrl"
@@ -364,6 +402,27 @@ const thumbnail = computed(() => {
           >
           </video-action>
         </BasePlayer>
+        <!-- 短剧付费剧集锁定提示，不请求/播放未购买内容 -->
+        <div
+          v-if="isPaidLocked"
+          class="swiper-paid-layer"
+          :style="paidCoverUrl ? { backgroundImage: `url(${paidCoverUrl})` } : undefined"
+        >
+          <div class="swiper-paid-mask"></div>
+          <div class="swiper-paid-content">
+            <div class="swiper-paid-lock">
+              <svg viewBox="0 0 24 24" width="26" height="26" fill="none">
+                <rect x="5" y="10" width="14" height="10" rx="2.4" fill="currentColor" />
+                <path d="M8 10V7.8a4 4 0 018 0V10" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="swiper-paid-title">{{ paidMaskText }}</div>
+            <div class="swiper-paid-desc">本集为付费内容，购买后可观看完整剧集</div>
+            <button type="button" class="swiper-paid-btn" @click.stop="openPaidPurchase">
+              {{ paidUnlockText }}
+            </button>
+          </div>
+        </div>
         <!-- 清屏/隐藏信息时，暂停状态也显示“识别画面”入口 -->
         <AiRecognizeButton
           v-if="showRecognizeButton && (!props.isShowInfo || playerSettings.isImmersive)"
@@ -490,7 +549,81 @@ const thumbnail = computed(() => {
       position: absolute;
       top: 0;
       width: 100%;
-    }
+
+      .swiper-paid-layer {
+        position: absolute;
+        inset: 0;
+        z-index: 6;
+        background-color: #0b0c12;
+        background-size: cover;
+        background-position: center;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        .swiper-paid-mask {
+          position: absolute;
+          inset: 0;
+          background: rgba(0, 0, 0, 0.56);
+          backdrop-filter: blur(2px);
+        }
+
+        .swiper-paid-content {
+          position: relative;
+          z-index: 1;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          text-align: center;
+          padding: 20px;
+          max-width: 280px;
+        }
+
+        .swiper-paid-lock {
+          width: 58px;
+          height: 58px;
+          border-radius: 50%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(255, 221, 153, 0.16);
+          color: #ffdd99;
+          border: 1px solid rgba(255, 221, 153, 0.35);
+          margin-bottom: 14px;
+        }
+
+        .swiper-paid-title {
+          color: #fff;
+          font-size: 20px;
+          font-weight: 600;
+          line-height: 28px;
+        }
+
+        .swiper-paid-desc {
+          margin-top: 8px;
+          color: rgba(255, 255, 255, 0.72);
+          font-size: 13px;
+          line-height: 20px;
+        }
+
+        .swiper-paid-btn {
+          margin-top: 18px;
+          height: 38px;
+          padding: 0 24px;
+          border: 0;
+          border-radius: 6px;
+          background: #ffdd99;
+          color: #703a17;
+          font-size: 14px;
+          font-weight: 600;
+          font-family: inherit;
+          cursor: pointer;
+
+          &:hover {
+            background: #ffe7b8;
+          }
+        }
+      }
 
     .recognize-float-btn {
       position: absolute;

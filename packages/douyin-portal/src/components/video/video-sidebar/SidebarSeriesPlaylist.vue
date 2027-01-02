@@ -6,6 +6,7 @@ import RelatedVideoItem from '@/views/video/components/RelatedVideoItem.vue'
 import { useSidebarStore } from '@/stores/sidebar'
 import { formatCount, pickUrl } from '@/utils/channelFormat'
 import { formatMillisecondsToTime } from '@/utils/dateFormat'
+import { getPaidBadgeText, isPaidLockedAweme } from '@/utils/seriesPaid'
 
 interface Props {
   aweme_id: string
@@ -82,10 +83,13 @@ const episodes = computed(() => {
       duration: formatMillisecondsToTime(
         Number(item?.duration || item?.video?.duration || 0)
       ),
-      likeText: formatCount(digg) || '0'
+      likeText: formatCount(digg) || '0',
+      locked: isPaidLockedAweme(item)
     }
   })
 })
+
+const paidBadgeLabel = computed(() => getPaidBadgeText(seriesInfo.value))
 
 const handleItemClick = (awemeId: string) => {
   if (!awemeId || awemeId === props.aweme_id) return
@@ -172,6 +176,8 @@ watch(
           :videoDuration="ep.duration"
           :likeCount="ep.likeText"
           :isPlaying="ep.awemeId === props.aweme_id"
+          :badgeText="ep.locked ? paidBadgeLabel : ''"
+          :locked="ep.locked"
           :disableLink="true"
           @click="handleItemClick(ep.awemeId)"
         />

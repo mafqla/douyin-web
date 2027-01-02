@@ -16,6 +16,16 @@ const props = defineProps({
   disableLink: {
     type: Boolean,
     default: false
+  },
+  // 付费等角标文案
+  badgeText: {
+    type: String,
+    default: ''
+  },
+  // 是否为付费锁定内容
+  locked: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -31,7 +41,7 @@ const handleClick = (e: Event) => {
 }
 </script>
 <template>
-  <li class="list-item" :class="{ 'is-playing': isPlaying }">
+  <li class="list-item" :class="{ 'is-playing': isPlaying, 'is-locked': locked }">
     <div class="list-item-container">
       <div class="thumbnail-container">
         <!-- 普通缩略图 -->
@@ -61,6 +71,13 @@ const handleClick = (e: Event) => {
           </div>
           <div v-if="!isPlaying" class="video-duration">
             {{ videoDuration }}
+          </div>
+          <div v-if="badgeText" class="paid-badge">
+            <svg v-if="locked" viewBox="0 0 12 12" width="9" height="9" fill="none">
+              <rect x="2.2" y="5.3" width="7.6" height="5.2" rx="1.2" fill="currentColor" />
+              <path d="M4 5.3V4a2 2 0 014 0v1.3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" />
+            </svg>
+            <span>{{ badgeText }}</span>
           </div>
         </component>
       </div>
@@ -240,6 +257,32 @@ const handleClick = (e: Event) => {
       position: absolute;
       bottom: 0px;
       left: 0px;
+      z-index: 2;
+    }
+
+    .paid-badge {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      z-index: 3;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 3px;
+      background: #ffdd99;
+      color: #703a17;
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 18px;
+      box-sizing: border-box;
+    }
+  }
+
+  &.is-locked {
+    .thumbnail-image {
+      filter: brightness(0.86);
     }
   }
 

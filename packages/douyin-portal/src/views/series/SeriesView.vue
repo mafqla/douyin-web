@@ -11,6 +11,7 @@ import { formatCount, pickUrl } from '@/utils/channelFormat'
 import { useSidebarStore } from '@/stores/sidebar'
 import { videosCtrolStore } from '@/stores/videosControl'
 import { toMediaProxyUrl } from '@/utils/mediaProxy'
+import { isPaidLockedAweme } from '@/utils/seriesPaid'
 
 interface SeriesCard {
   id: string
@@ -273,8 +274,9 @@ async function ensureSeriesVideos(seriesId: string): Promise<SeriesVideoCache> {
   const videos: IAwemeInfo[] = Array.isArray(data?.aweme_list)
     ? data.aweme_list
     : []
+  const previewableVideo = videos.find((item) => !isPaidLockedAweme(item))
   const entry: SeriesVideoCache = {
-    previewUrl: getVideoPlayUrl(videos[0]),
+    previewUrl: previewableVideo ? getVideoPlayUrl(previewableVideo) : '',
     videos,
     cursor: Number(data?.max_cursor ?? videos.length),
     hasMore: !!data?.has_more && videos.length > 0,
@@ -386,10 +388,15 @@ async function openWatchModal(card: SeriesCard) {
     const firstVideo = entry.videos[0] as any
     const seriesInfo =
       (detailData as any)?.series_info || firstVideo?.series_info || card.raw
+    const cardVideo = card.awemeId
+      ? entry.videos.find((item) => item.aweme_id === card.awemeId)
+      : undefined
     const targetId =
-      card.awemeId && entry.videos.some((item) => item.aweme_id === card.awemeId)
-        ? card.awemeId
-        : entry.videos[0].aweme_id
+      cardVideo && !isPaidLockedAweme(cardVideo)
+        ? cardVideo.aweme_id
+        : (entry.videos.find((item) => !isPaidLockedAweme(item))?.aweme_id ||
+          firstVideo?.aweme_id ||
+          '')
     if (!targetId) return
     modalSeriesId.value = card.id
     modalVideoList.value = [...entry.videos]
