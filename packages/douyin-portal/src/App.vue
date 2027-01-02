@@ -1,11 +1,13 @@
 <template>
   <router-view></router-view>
   <GlobalRequestFeedback />
+  <DownloadProgressPanel />
 </template>
 
 <script setup lang="ts">
 import useTheme from '@/composables/useTheme'
 import GlobalRequestFeedback from '@/components/base/GlobalRequestFeedback.vue'
+import DownloadProgressPanel from '@/components/base/DownloadProgressPanel.vue'
 import { userStore } from './stores/user'
 useTheme()
 

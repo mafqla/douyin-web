@@ -9,7 +9,9 @@ import UserConfirmDialog from '../user-confirm-dialog/UserConfirmDialog.vue'
 import DyButton from '@/components/ui/button/Button.vue'
 import VideoItem from '@/components/video/video-list/VideoItem.vue'
 import ModalPlayer from '@/views/player/ModalPlayer.vue'
+import BatchDownloadDialog from '../batch-download/BatchDownloadDialog.vue'
 import type { IAwemeInfo } from '@/api/types/common/aweme'
+import { sleep } from '@/utils/videoDownload'
 import apis from '@/api/apis'
 
 import UserTabbar2 from '../user-tabbar-2/UserTabbar2.vue'
@@ -81,6 +83,52 @@ const getLikeList = async () => {
     hasMore.value = false
     isLoadingMore.value = false
   } finally {
+    isLoadingMore.value = false
+  }
+}
+
+// 批量下载前按顺序加载全部喜欢的作品（分页节流，避免触发风控）
+const loadAllAwemes = async (signal: AbortSignal) => {
+  if (!hasMore.value) return likeList.value.slice()
+  isLoadingMore.value = true
+  try {
+    let stagnantRounds = 0
+    while (hasMore.value) {
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+      const prevCursor = String(params.max_cursor ?? '')
+      const res = await apis.getUserLike({ ...params })
+      const incoming = Array.isArray(res.aweme_list) ? res.aweme_list : []
+      const seen = new Set(likeList.value.map((item) => item.aweme_id))
+      const merged = likeList.value.slice()
+      for (const item of incoming) {
+        if (item?.aweme_id && !seen.has(item.aweme_id)) {
+          seen.add(item.aweme_id)
+          merged.push(item)
+        }
+      }
+      const addedCount = merged.length - likeList.value.length
+      likeList.value = merged
+      const rawCursor = (res as any).max_cursor
+      const nextCursor =
+        rawCursor !== undefined && rawCursor !== null ? String(rawCursor) : ''
+      if (nextCursor !== '') {
+        params.max_cursor = rawCursor
+      }
+      stagnantRounds = addedCount > 0 ? 0 : stagnantRounds + 1
+      if (
+        !res.has_more ||
+        !incoming.length ||
+        nextCursor === prevCursor ||
+        stagnantRounds >= 3
+      ) {
+        hasMore.value = false
+        break
+      }
+      await sleep(1000 + Math.random() * 1000, signal)
+    }
+    return likeList.value.slice()
+  } finally {
+    loading.value = false
     isLoadingMore.value = false
   }
 }
@@ -273,6 +321,8 @@ const handleModalClose = async (currentAwemeId: string) => {
 const isBatchMode = ref(false) // 是否进入批量管理模式
 const selectedIds = ref<Set<string>>(new Set())
 const showCancelDialog = ref(false) // 显示取消喜欢确认弹框
+const showDownloadDialog = ref(false)
+const selectedDownloadIds = computed(() => Array.from(selectedIds.value))
 
 // 是否全选
 const isAllSelected = computed(() => {
@@ -377,8 +427,11 @@ defineExpose({
             :selected-count="selectedIds.size"
             :all-selected="isAllSelected"
             :disabled="displayList.length === 0"
+            :show-download="true"
+            :download-disabled="displayList.length === 0"
             @select-all="handleToggleSelectAll"
             @action="handleCancelLike"
+            @download="showDownloadDialog = true"
           >
             <template #right>
               <UserSearchBar
@@ -494,6 +547,14 @@ defineExpose({
         confirm-text="确认取消"
         @confirm="confirmCancelLike"
         @cancel="cancelDialog"
+      />
+
+      <BatchDownloadDialog
+        v-model="showDownloadDialog"
+        :items="likeList"
+        :selected-ids="selectedDownloadIds"
+        :has-more="hasMore"
+        :load-all="loadAllAwemes"
       />
     </div>
   </Loading>

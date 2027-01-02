@@ -23,6 +23,7 @@ import DouyinDanmaku from './plugin/danmaku'
 import immersiveSwitch from './plugin/immersive-switch/immersiveSwitch'
 import loopPlayback from './plugin/loop-playback/loopPlayback'
 import LiveGiftSetting from './plugin/live-gift-setting'
+import LiveRecord from './plugin/live-record/liveRecord'
 import LiveRotate from './plugin/live-rotate'
 import miniWin from './plugin/mini-win/miniWin'
 import PlaybackPlugin from './plugin/playback-setting/playbackPlugin'
@@ -280,7 +281,7 @@ const playerOptions = ref<IPlayerOptions>({
   },
   plugins: [
     ...(props.roomMode
-      ? [DouyinDanmaku, LiveGiftSetting, LiveRotate, miniWin, ClaritySwitch]
+      ? [DouyinDanmaku, LiveGiftSetting, LiveRotate, LiveRecord, miniWin, ClaritySwitch]
       : [
           Danmu,
           DouyinDanmaku,
@@ -309,6 +310,76 @@ let isSwitchingSource = false // 正在切换备用地址，忽略期间的错�
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 // 部分长视频接口把视频轨和音频轨分开返回，音频由独立 Audio 元素跟随播放器同步
 let audioPlayer: HTMLAudioElement | null = null
+let fullscreenTipRoot: HTMLElement | null = null
+let fullscreenTipPressHandler: ((event: Event) => void) | null = null
+let fullscreenTipTimer: number | null = null
+
+const syncFullscreenTipText = () => {
+  if (!xgPlayer) return
+  const root =
+    ((xgPlayer as any).root as HTMLElement | undefined) ||
+    document.getElementById(playerId.value)
+  if (!root) return
+  const cssTip = root.querySelector(
+    '.xgplayer-cssfullscreen .xg-tips span'
+  ) as HTMLElement | null
+  if (cssTip) {
+    cssTip.textContent = (xgPlayer as any).isCssfullScreen
+      ? '退出网页全屏'
+      : '网页全屏'
+  }
+  const fsTip = root.querySelector(
+    '.xgplayer-fullscreen .xg-tips span'
+  ) as HTMLElement | null
+  if (fsTip) {
+    fsTip.textContent = (xgPlayer as any).isFullscreen ? '退出全屏' : '全屏'
+  }
+}
+
+const setupFullscreenTips = () => {
+  if (!xgPlayer) return
+  const i18nKeys = (xgPlayer as any).i18nKeys
+  if (i18nKeys) {
+    i18nKeys.CSSFULLSCREEN_TIPS = '网页全屏'
+    i18nKeys.EXITCSSFULLSCREEN_TIPS = '退出网页全屏'
+    i18nKeys.FULLSCREEN_TIPS = '全屏'
+    i18nKeys.EXITFULLSCREEN_TIPS = '退出全屏'
+  }
+  const cssPlugin = xgPlayer.getPlugin('cssFullscreen') as any
+  if (cssPlugin?.i18nKeys) {
+    cssPlugin.i18nKeys.CSSFULLSCREEN_TIPS = '网页全屏'
+    cssPlugin.i18nKeys.EXITCSSFULLSCREEN_TIPS = '退出网页全屏'
+  }
+  const fsPlugin = xgPlayer.getPlugin('fullscreen') as any
+  if (fsPlugin?.i18nKeys) {
+    fsPlugin.i18nKeys.FULLSCREEN_TIPS = '全屏'
+    fsPlugin.i18nKeys.EXITFULLSCREEN_TIPS = '退出全屏'
+  }
+  const root =
+    ((xgPlayer as any).root as HTMLElement | undefined) ||
+    document.getElementById(playerId.value)
+  if (!root) return
+  syncFullscreenTipText()
+  fullscreenTipRoot = root
+  fullscreenTipPressHandler = (event: Event) => {
+    const target = event.target as HTMLElement | null
+    const icon = target?.closest(
+      '.xgplayer-fullscreen, .xgplayer-cssfullscreen'
+    ) as HTMLElement | null
+    if (!icon) return
+    root
+      .querySelectorAll('xg-icon.douyin-tip-show')
+      .forEach((el) => el.classList.remove('douyin-tip-show'))
+    icon.classList.add('douyin-tip-show')
+    if (fullscreenTipTimer) window.clearTimeout(fullscreenTipTimer)
+    fullscreenTipTimer = window.setTimeout(() => {
+      icon.classList.remove('douyin-tip-show')
+      fullscreenTipTimer = null
+    }, 1500)
+    window.setTimeout(syncFullscreenTipText, 0)
+  }
+  root.addEventListener('pointerdown', fullscreenTipPressHandler, true)
+}
 
 const clearRetryTimer = () => {
   if (retryTimer) {
@@ -381,6 +452,7 @@ const handleSourceError = () => {
 const initPlayer = () => {
   xgPlayer = new Player(playerOptions.value)
   if (xgPlayer) {
+    setupFullscreenTips()
     if (props.presetMuted === true) {
       xgPlayer.muted = true
     } else if (props.presetMuted === false) {
@@ -604,6 +676,7 @@ onMounted(() => {
     emit('openChapter')
   })
   xgPlayer.on(Events.CSS_FULLSCREEN_CHANGE, (isCssFs: boolean) => {
+    syncFullscreenTipText()
     // 只有滑块容器里的当前激活播放器才同步全局网页内全屏状态，
     // 切换视频时旧播放器退出的事件不影响全局状态（由新激活的播放器继承）；
     // 详情页等单播放器没有滑块容器，不参与全局同步
@@ -615,6 +688,7 @@ onMounted(() => {
     }
   })
   xgPlayer.on(Events.FULLSCREEN_CHANGE, (isFullscreen: any) => {
+    syncFullscreenTipText()
     applyFullscreenLayout(Boolean(isFullscreen))
   })
 
@@ -811,6 +885,19 @@ onBeforeUnmount(() => {
   if (xgPlayer && (xgPlayer as any).isCssfullScreen) {
     ;(xgPlayer as any).exitCssFullscreen()
   }
+  if (fullscreenTipRoot && fullscreenTipPressHandler) {
+    fullscreenTipRoot.removeEventListener(
+      'pointerdown',
+      fullscreenTipPressHandler,
+      true
+    )
+  }
+  fullscreenTipRoot = null
+  fullscreenTipPressHandler = null
+  if (fullscreenTipTimer) {
+    window.clearTimeout(fullscreenTipTimer)
+    fullscreenTipTimer = null
+  }
   isDestroyed = true
   clearRetryTimer()
   if (drmDriver) {
@@ -824,6 +911,23 @@ onBeforeUnmount(() => {
   }
   unregisterActivePlayer(activeToken)
   if (xgPlayer) {
+    try {
+      const playerAny = xgPlayer as any
+      const videoEl: HTMLVideoElement | null =
+        playerAny.video ||
+        playerAny.media ||
+        playerAny.root?.querySelector?.('video') ||
+        null
+      if (videoEl) {
+        videoEl.pause()
+        videoEl.srcObject = null
+        videoEl.removeAttribute('src')
+        videoEl.load()
+      }
+      playerAny.pause?.()
+    } catch {
+      // ignore cleanup errors
+    }
     xgPlayer.off(Events.ERROR, handleSourceError)
     xgPlayer.destroy()
     xgPlayer = null
@@ -958,6 +1062,36 @@ xg-start-inner {
     height: 27px;
     font-size: 12px;
     white-space: nowrap;
+  }
+
+  // 抖音网页全屏/全屏按钮提示：对齐连播等自定义插件的 xgTips 触碰提示样式
+  .xgplayer-fullscreen,
+  .xgplayer-cssfullscreen {
+    .xg-tips {
+      top: auto;
+      right: auto;
+      bottom: 37px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: auto;
+      min-height: 0;
+      padding: 8px 10px;
+      background-color: #252632;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 20px;
+      white-space: nowrap;
+      opacity: 1;
+      pointer-events: none;
+    }
+  }
+
+  // 触屏/鼠标按压时短暂保持提示可见（触屏没有 hover）
+  xg-icon.douyin-tip-show .xg-tips,
+  &.xgplayer-mobile xg-icon.douyin-tip-show .xg-tips {
+    display: block;
   }
 
   .xg-options-list {

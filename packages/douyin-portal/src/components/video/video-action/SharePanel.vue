@@ -1,11 +1,25 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import apis from '@/api/apis'
 import type { IImAvatarInfo } from '@/api/types/request-response/imRelationRes'
 import type { BitRate } from '@/api/types/common/video'
 import { Toast } from '@/components/ui/toast'
 import { Loading, SvgIcon } from '@/components/base'
 import { highlightKeyword, escapeHtml } from '@/utils/html'
+import {
+  directoryFileExists,
+  downloadUrlsToBlobWithResume,
+  downloadUrlsToDirectoryFile,
+  getVideoQualityOptions,
+  saveBlobAsFile,
+  type VideoQualityOption
+} from '@/utils/videoDownload'
+import {
+  createDownloadTask,
+  finishDownloadTask,
+  markDownloadTaskRetrying,
+  updateDownloadTaskProgress
+} from '@/utils/downloadCenter'
 import QRCode from 'qrcode'
 
 // 分享面板中使用的简化用户类型
@@ -156,6 +170,40 @@ const isSearching = computed(() => searchQuery.value.trim() !== '')
 const scrollRef = ref<HTMLElement | null>(null)
 // 是否正在下载
 const isDownloading = ref(false)
+// 是否展开清晰度选择菜单
+const showDownloadMenu = ref(false)
+const downloadWrapperRef = ref<HTMLElement | null>(null)
+// 当前在下载菜单中选中的清晰度
+const selectedQualityValue = ref('')
+
+const downloadOptions = computed<VideoQualityOption[]>(() =>
+  getVideoQualityOptions(props.bitRates)
+)
+
+const selectedDownloadOption = computed<VideoQualityOption | null>(() => {
+  return (
+    downloadOptions.value.find(
+      (option) => option.value === selectedQualityValue.value
+    ) ||
+    downloadOptions.value[0] ||
+    null
+  )
+})
+
+const canPickFolder = computed(
+  () =>
+    typeof window !== 'undefined' &&
+    typeof (window as any).showDirectoryPicker === 'function'
+)
+
+const folderUnavailableReason = computed(() => {
+  if (typeof window === 'undefined') return ''
+  if (canPickFolder.value) return ''
+  if (!window.isSecureContext) {
+    return '当前页面不是 HTTPS 或 localhost，浏览器已禁用“选择文件夹”。请改用 http://localhost 或 HTTPS 打开页面。'
+  }
+  return '当前浏览器不支持选择文件夹，请使用最新版 Edge 或 Chrome 打开。'
+})
 
 // 过滤后的好友列表（根据搜索关键词）
 const filteredFriendList = computed(() => {
@@ -269,135 +317,153 @@ const handleCopyLink = async () => {
   }
 }
 
-// 获取所有可用的下载地址（按画质排序）
-const getDownloadUrls = (): string[] => {
-  if (!props.bitRates || props.bitRates.length === 0) return []
-
-  const urls: string[] = []
-  const order = ['1080p', '720p', '540p']
-
-  // 按清晰度排序收集所有 mp4 格式的地址
-  for (const def of order) {
-    for (const br of props.bitRates) {
-      if (br.format !== 'mp4') continue
-      try {
-        const extra = JSON.parse(br.video_extra)
-        if (extra.definition === def) {
-          // 添加该清晰度的所有可用地址
-          br.play_addr.url_list.forEach((url) => {
-            if (url && !urls.includes(url)) {
-              urls.push(url)
-            }
-          })
-        }
-      } catch {}
-    }
-  }
-
-  // 兜底：添加所有 mp4 格式的地址
-  for (const br of props.bitRates) {
-    if (br.format === 'mp4') {
-      br.play_addr.url_list.forEach((url) => {
-        if (url && !urls.includes(url)) {
-          urls.push(url)
-        }
-      })
-    }
-  }
-
-  return urls
-}
-
 // 生成下载文件名
-const getDownloadFileName = (): string => {
-  // 使用视频描述，去除特殊字符
+const getDownloadFileName = (definition = ''): string => {
   let name = props.videoDesc || ''
   // 去除特殊字符，只保留中文、英文、数字、空格
   name = name.replace(/[^\u4e00-\u9fa5a-zA-Z0-9\s]/g, '').trim()
-  // 截取前50个字符
   name = name.slice(0, 50)
-  // 如果为空，使用视频ID
   if (!name) {
     name = `video_${props.awemeId || Date.now()}`
   }
-  return `${name}.mp4`
+  const suffix = definition ? `_${definition}` : ''
+  return `${name}${suffix}.mp4`
 }
 
-// 下载视频
-const handleDownload = async () => {
-  const urls = getDownloadUrls()
-  if (urls.length === 0) {
-    Toast.warning('暂无可下载的视频')
-    return
-  }
-
+const toggleDownloadMenu = () => {
   if (isDownloading.value) {
     Toast.info('正在下载中...')
     return
   }
-
-  isDownloading.value = true
-  const fileName = getDownloadFileName()
-
-  Toast.info('正在下载视频...')
-
-  // 遍历所有下载地址，直到成功
-  for (let i = 0; i < urls.length; i++) {
-    let url = urls[i]
-    console.log(`尝试下载地址 ${i + 1}/${urls.length}:`, url)
-
-    // 将抖音相关域名转换为代理地址
-    if (url.includes('douyin.com')) {
-      url = url.replace(/https?:\/\/[^/]*douyin\.com/, '/douyin')
-    }
-
-    try {
-      const response = await fetch(url)
-      console.log('响应状态:', response.status, response.statusText)
-
-      if (!response.ok) {
-        console.warn(`地址 ${i + 1} 失败: ${response.status}`)
-        continue
-      }
-
-      const blob = await response.blob()
-      console.log('Blob 大小:', blob.size, 'bytes')
-
-      // 检查是否是有效的视频文件
-      if (blob.size < 1000) {
-        console.warn(`地址 ${i + 1} 返回数据太小，跳过`)
-        continue
-      }
-
-      const blobUrl = window.URL.createObjectURL(blob)
-
-      const link = document.createElement('a')
-      link.href = blobUrl
-      link.download = fileName
-      link.style.display = 'none'
-      document.body.appendChild(link)
-      link.click()
-
-      document.body.removeChild(link)
-      window.URL.revokeObjectURL(blobUrl)
-
-      Toast.success('下载成功')
-      emit('download')
-      isDownloading.value = false
-      return
-    } catch (error) {
-      console.warn(`地址 ${i + 1} 下载失败:`, error)
-      continue
+  if (!downloadOptions.value.length) {
+    Toast.warning('暂无可下载的视频')
+    return
+  }
+  showDownloadMenu.value = !showDownloadMenu.value
+  if (showDownloadMenu.value) {
+    const stillExists = downloadOptions.value.some(
+      (option) => option.value === selectedQualityValue.value
+    )
+    if (!stillExists) {
+      selectedQualityValue.value = downloadOptions.value[0]?.value || ''
     }
   }
+}
 
-  // 所有地址都失败
-  Toast.error('下载失败，请重试')
-  isDownloading.value = false
+const isAbortError = (error: unknown) =>
+  (error as any)?.name === 'AbortError' ||
+  /aborted?/i.test(String((error as any)?.message || ''))
+
+// 直接下载到浏览器默认下载文件夹，并在右上角显示进度
+const handleDownloadDirect = async () => {
+  if (isDownloading.value) {
+    Toast.info('正在下载中...')
+    return
+  }
+  const option = selectedDownloadOption.value
+  if (!option?.urls.length) {
+    Toast.warning('该清晰度暂不可下载')
+    return
+  }
+  const fileName = getDownloadFileName(option.definition)
+  showDownloadMenu.value = false
+  isDownloading.value = true
+  const task = createDownloadTask(fileName, 'direct', '正在连接下载地址...')
+  Toast.info(`开始下载：${option.label}`)
+  try {
+    const blob = await downloadUrlsToBlobWithResume(option.urls, {
+      onProgress: ({ loaded, total }) =>
+        updateDownloadTaskProgress(task.id, loaded, total),
+      onRetry: ({ message }) => markDownloadTaskRetrying(task.id, message)
+    })
+    if (blob.size < 256) throw new Error('下载内容为空')
+    saveBlobAsFile(blob, fileName)
+    finishDownloadTask(task.id, 'done', '已保存到默认下载文件夹')
+    Toast.success(`下载完成：${option.label}`)
+    emit('download')
+  } catch (error) {
+    console.warn('下载失败:', error)
+    finishDownloadTask(task.id, 'error', '下载失败，请重试')
+    Toast.error('下载失败，请重试')
+  } finally {
+    isDownloading.value = false
+  }
+}
+
+// 选择文件夹保存，自动跳过已存在的同名文件
+const handleDownloadToFolder = async () => {
+  if (isDownloading.value) {
+    Toast.info('正在下载中...')
+    return
+  }
+  const option = selectedDownloadOption.value
+  if (!option?.urls.length) {
+    Toast.warning('该清晰度暂不可下载')
+    return
+  }
+  if (!canPickFolder.value) {
+    Toast.error(folderUnavailableReason.value || '当前浏览器不支持选择文件夹')
+    return
+  }
+  showDownloadMenu.value = false
+
+  let dirHandle: any = null
+  try {
+    // 必须在点击手势内直接调用选择文件夹
+    dirHandle = await (window as any).showDirectoryPicker({
+      mode: 'readwrite'
+    })
+  } catch (error) {
+    if (!isAbortError(error)) {
+      console.warn('选择保存文件夹失败:', error)
+      Toast.error('无法打开保存文件夹，请重试')
+    }
+    return
+  }
+  if (!dirHandle) return
+
+  const fileName = getDownloadFileName(option.definition)
+  isDownloading.value = true
+  const task = createDownloadTask(fileName, 'folder', '正在检查文件...')
+  try {
+    if (await directoryFileExists(dirHandle, fileName)) {
+      finishDownloadTask(task.id, 'skipped', '文件已存在，已跳过下载')
+      Toast.info(`文件已存在，已跳过：${fileName}`)
+      emit('download')
+      return
+    }
+    Toast.info(`开始下载：${option.label}`)
+    await downloadUrlsToDirectoryFile(dirHandle, fileName, option.urls, {
+      onProgress: ({ loaded, total }) =>
+        updateDownloadTaskProgress(task.id, loaded, total),
+      onRetry: ({ message }) => markDownloadTaskRetrying(task.id, message)
+    })
+    finishDownloadTask(task.id, 'done', '已保存到所选文件夹')
+    Toast.success(`已保存到所选文件夹：${option.label}`)
+    emit('download')
+  } catch (error) {
+    console.warn('保存到文件夹失败:', error)
+    finishDownloadTask(task.id, 'error', '保存失败，请重试')
+    Toast.error('保存失败，请重试')
+  } finally {
+    isDownloading.value = false
+  }
+}
+
+const handleDownloadMenuOutside = (event: MouseEvent) => {
+  if (!showDownloadMenu.value) return
+  const target = event.target as Node | null
+  if (target && downloadWrapperRef.value?.contains(target)) return
+  showDownloadMenu.value = false
 }
 
 onMounted(() => {
   fetchImRelationList()
+  document.addEventListener('mousedown', handleDownloadMenuOutside)
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', handleDownloadMenuOutside)
 })
 </script>
 
@@ -561,10 +627,15 @@ onMounted(() => {
       <div class="action-divider" v-if="!liveMode"></div>
 
       <!-- 下载（直播分享面板不展示） -->
-      <div class="action-item-wrapper" v-if="!liveMode">
+      <div
+        class="action-item-wrapper download-wrapper"
+        v-if="!liveMode"
+        ref="downloadWrapperRef"
+      >
         <button
           class="action-btn icon-only"
-          @click="handleDownload"
+          :class="{ active: showDownloadMenu }"
+          @click="toggleDownloadMenu"
           :disabled="isDownloading"
         >
           <svg
@@ -581,7 +652,57 @@ onMounted(() => {
             ></path>
           </svg>
         </button>
-        <div class="action-tooltip">下载</div>
+        <div class="action-tooltip" v-if="!showDownloadMenu">下载</div>
+        <div
+          class="download-menu"
+          v-if="showDownloadMenu"
+          @click.stop
+        >
+          <div class="download-menu-title">选择清晰度</div>
+          <button
+            v-for="(option, index) in downloadOptions"
+            :key="option.value"
+            type="button"
+            class="download-option"
+            :class="{
+              active: selectedDownloadOption?.value === option.value
+            }"
+            @click="selectedQualityValue = option.value"
+          >
+            <span class="download-option-radio"></span>
+            <span class="download-option-label">{{ option.label }}</span>
+            <span v-if="index === 0" class="download-option-tag">最高</span>
+          </button>
+          <div v-if="!downloadOptions.length" class="download-menu-empty">
+            暂无可下载清晰度
+          </div>
+          <div class="download-menu-hint">
+            直接下载保存到浏览器默认下载目录；保存到文件夹会跳过已存在的同名文件。
+          </div>
+          <div class="download-menu-actions">
+            <button
+              type="button"
+              class="download-action-btn primary"
+              :disabled="isDownloading || !selectedDownloadOption"
+              @click="handleDownloadDirect"
+            >
+              直接下载
+            </button>
+            <button
+              type="button"
+              class="download-action-btn secondary"
+              :disabled="
+                isDownloading || !selectedDownloadOption || !canPickFolder
+              "
+              @click="handleDownloadToFolder"
+            >
+              选择文件夹保存
+            </button>
+          </div>
+          <div v-if="!canPickFolder" class="download-menu-warning">
+            {{ folderUnavailableReason }}
+          </div>
+        </div>
       </div>
 
       <!-- 二维码 -->
@@ -869,6 +990,173 @@ onMounted(() => {
 
       &:hover .action-tooltip {
         display: block;
+      }
+    }
+
+    .download-wrapper {
+      .download-menu {
+        position: absolute;
+        bottom: calc(100% + 10px);
+        left: 50%;
+        transform: translateX(-50%);
+        width: 224px;
+        padding: 8px;
+        background-color: var(--color-bg-b1);
+        border-radius: 12px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+        z-index: 130;
+      }
+
+      .download-menu-title {
+        padding: 4px 8px 6px;
+        color: var(--color-text-t3);
+        font-size: 12px;
+        line-height: 18px;
+        white-space: nowrap;
+      }
+
+      .download-option {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        padding: 7px 8px;
+        border: none;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--color-text-t1);
+        font-size: 13px;
+        line-height: 18px;
+        text-align: left;
+        cursor: pointer;
+        transition: background-color 0.16s ease;
+
+        &:hover {
+          background-color: var(--color-fill-hover-alpha10);
+          color: var(--color-text-t0);
+        }
+
+        &.active {
+          color: var(--color-text-t0);
+          background-color: var(--color-fill-hover-alpha10);
+
+          .download-option-radio {
+            border-color: #fe2c55;
+            background: #fe2c55;
+
+            &::after {
+              transform: scale(1);
+            }
+          }
+        }
+      }
+
+      .download-option-radio {
+        position: relative;
+        flex: 0 0 14px;
+        width: 14px;
+        height: 14px;
+        border: 1px solid var(--color-text-t3);
+        border-radius: 50%;
+        box-sizing: border-box;
+
+        &::after {
+          content: '';
+          position: absolute;
+          inset: 3px;
+          border-radius: 50%;
+          background: #fff;
+          transform: scale(0);
+          transition: transform 0.14s ease;
+        }
+      }
+
+      .download-option-label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .download-option-tag {
+        flex: 0 0 auto;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: rgba(254, 44, 85, 0.14);
+        color: #fe2c55;
+        font-size: 11px;
+        line-height: 16px;
+      }
+
+      .download-menu-hint {
+        margin-top: 6px;
+        padding: 6px 8px 0;
+        border-top: 1px solid var(--color-line-l3);
+        color: var(--color-text-t3);
+        font-size: 11px;
+        line-height: 16px;
+      }
+
+      .download-menu-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-top: 8px;
+      }
+
+      .download-action-btn {
+        width: 100%;
+        height: 32px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: opacity 0.16s ease, background-color 0.16s ease;
+
+        &:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
+        }
+
+        &.primary {
+          background: #fe2c55;
+          color: #fff;
+
+          &:hover:not(:disabled) {
+            opacity: 0.88;
+          }
+        }
+
+        &.secondary {
+          border-color: var(--color-line-l3);
+          background: transparent;
+          color: var(--color-text-t1);
+
+          &:hover:not(:disabled) {
+            background-color: var(--color-fill-hover-alpha10);
+          }
+        }
+      }
+
+      .download-menu-warning {
+        margin-top: 6px;
+        padding: 0 4px;
+        color: #fe2c55;
+        font-size: 11px;
+        line-height: 16px;
+      }
+
+      .download-menu-empty {
+        padding: 8px 10px 10px;
+        color: var(--color-text-t3);
+        font-size: 12px;
+        line-height: 18px;
+      }
+
+      .action-btn.active {
+        opacity: 0.72;
       }
     }
 

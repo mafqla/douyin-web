@@ -1,0 +1,100 @@
+.xgplayer-live-record {
+  position: relative;
+  min-width: 54px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+
+  .live-record-btn {
+    height: 32px;
+    padding: 0 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 32px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.16s ease;
+
+    &:hover {
+      opacity: 0.8;
+    }
+  }
+
+  .live-record-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #fe2c55;
+    flex: 0 0 7px;
+    box-shadow: 0 0 0 0 rgba(254, 44, 85, 0.5);
+  }
+
+  .live-record-label {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &.is-starting {
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  &.is-recording {
+    .live-record-btn {
+      color: #fff;
+    }
+
+    .live-record-dot {
+      animation: live-record-pulse 1.2s ease-out infinite;
+    }
+  }
+
+  .xgTips {
+    visibility: hidden;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: max-content;
+    max-width: none;
+    white-space: nowrap;
+    word-break: keep-all;
+    text-align: center;
+    color: #fff;
+    cursor: default;
+    background-color: #252632;
+    border-radius: 12px;
+    padding: 10px;
+    font-size: 12px;
+    line-height: 20px;
+    position: absolute;
+    bottom: 37px;
+    left: 50%;
+    transform: translateX(-50%);
+    transition-property: visibility;
+    transition-delay: 50ms !important;
+    z-index: 13;
+  }
+
+  &:hover .xgTips {
+    visibility: visible;
+  }
+}
+
+@keyframes live-record-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(254, 44, 85, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(254, 44, 85, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(254, 44, 85, 0);
+  }
+}

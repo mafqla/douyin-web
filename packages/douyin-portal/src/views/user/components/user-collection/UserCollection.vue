@@ -4,9 +4,11 @@ import CollectionFolder from './collection-folder/CollectionFolder.vue'
 import CollectionMusic from './collection-music/CollectionMusic.vue'
 import CollectionMix from './collection-mix/CollectionMix.vue'
 import BatchActionBar from '../batch-action-bar/BatchActionBar.vue'
+import BatchDownloadDialog from '../batch-download/BatchDownloadDialog.vue'
 import UserConfirmDialog from '../user-confirm-dialog/UserConfirmDialog.vue'
 import SelectFolderDialog from './collection-video/SelectFolderDialog.vue'
 import CreateFolderDialog from './collection-folder/CreateFolderDialog.vue'
+import type { IAwemeInfo } from '@/api/types/common/aweme'
 
 import { ref, computed } from 'vue'
 
@@ -301,6 +303,54 @@ const supportBatchMode = computed(() => {
   return ['favorite_folder', 'video', 'compilation'].includes(activeTab.value)
 })
 
+// 是否支持批量下载：收藏视频、收藏夹详情内的收藏视频
+const canDownload = computed(() => {
+  return (
+    activeTab.value === 'video' ||
+    (activeTab.value === 'favorite_folder' && isDetailMode.value)
+  )
+})
+
+// 当前可下载的作品列表（仅当前已加载列表）
+const downloadCandidates = computed<IAwemeInfo[]>(() => {
+  if (activeTab.value === 'video') {
+    return collectionVideoRef.value?.awemeList ?? []
+  }
+  if (activeTab.value === 'favorite_folder' && isDetailMode.value) {
+    return collectionFolderRef.value?.currentAwemeList ?? []
+  }
+  return []
+})
+
+const downloadHasMore = computed(() => {
+  if (activeTab.value === 'video') {
+    return collectionVideoRef.value?.hasMore ?? false
+  }
+  if (activeTab.value === 'favorite_folder' && isDetailMode.value) {
+    return collectionFolderRef.value?.currentHasMore ?? false
+  }
+  return false
+})
+
+// 批量下载前自动分页加载当前列表的全部作品
+const downloadLoadAll = async (signal: AbortSignal): Promise<IAwemeInfo[]> => {
+  if (activeTab.value === 'video') {
+    return (await collectionVideoRef.value?.loadAllAwemes(signal)) ?? []
+  }
+  if (activeTab.value === 'favorite_folder' && isDetailMode.value) {
+    return (await collectionFolderRef.value?.loadAllCurrentAwemes(signal)) ?? []
+  }
+  return []
+}
+
+const selectedDownloadIds = computed(() => Array.from(selectedIds.value))
+const showDownloadDialog = ref(false)
+
+const handleDownload = () => {
+  if (!canDownload.value || downloadCandidates.value.length === 0) return
+  showDownloadDialog.value = true
+}
+
 // 暴露给父组件使用
 defineExpose({
   isBatchMode,
@@ -348,10 +398,13 @@ const handleTabChange = (tab: string) => {
           :selected-text-template="selectedTextTemplate"
           :show-add-to-collection="activeTab === 'video'"
           :show-move-to="showMoveTo"
+          :show-download="canDownload"
+          :download-disabled="!canDownload || downloadCandidates.length === 0"
           @select-all="handleToggleSelectAll"
           @action="handleDelete"
           @add-to-collection="handleAddToCollection"
           @move-to="handleMoveTo"
+          @download="handleDownload"
         />
         <!-- 非批量管理模式下显示标签栏 -->
         <div v-if="!isBatchMode" class="tabbar-2-content">
@@ -488,6 +541,15 @@ const handleTabChange = (tab: string) => {
       :exclude-folder-id="currentFolderId"
       @confirm="handleMoveToConfirm"
       @create-folder="handleCreateFolderFromMoveTo"
+    />
+
+    <!-- 批量下载弹框 -->
+    <BatchDownloadDialog
+      v-model="showDownloadDialog"
+      :items="downloadCandidates"
+      :selected-ids="selectedDownloadIds"
+      :has-more="downloadHasMore"
+      :load-all="downloadLoadAll"
     />
   </div>
 </template>

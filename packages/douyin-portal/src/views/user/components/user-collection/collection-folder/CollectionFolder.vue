@@ -10,6 +10,9 @@ import CreateFolderDialog from './CreateFolderDialog.vue'
 import EditFolderDialog from './EditFolderDialog.vue'
 import DeleteFolderDialog from './DeleteFolderDialog.vue'
 import AddCollectDialog from './AddCollectDialog.vue'
+import BatchDownloadDialog from '../../batch-download/BatchDownloadDialog.vue'
+import { Toast } from '@/components/ui/toast'
+import { sleep } from '@/utils/videoDownload'
 import apis from '@/api/apis'
 
 // 收藏夹预加载数据类型
@@ -47,6 +50,89 @@ const selectedFolder = ref<ICollectsItem | null>(null)
 
 // FolderDetail 组件引用
 const folderDetailRef = ref<InstanceType<typeof FolderDetail> | null>(null)
+
+// 下载整个收藏夹（从收藏夹卡片更多菜单触发）
+const showFolderDownloadDialog = ref(false)
+const downloadFolder = ref<ICollectsItem | null>(null)
+const downloadFolderItems = ref<IAwemeInfo[]>([])
+const downloadFolderCursor = ref('')
+const downloadFolderHasMore = ref(true)
+
+const handleDownloadFolder = (folder: ICollectsItem) => {
+  if (!folder) return
+  if (Number(folder.total_number || 0) <= 0) {
+    Toast.warning('该收藏夹暂无作品')
+    return
+  }
+  const preload = folderPreloadDataMap.get(folder.collects_id_str)
+  downloadFolder.value = folder
+  if (
+    preload &&
+    !preload.loading &&
+    (preload.awemeList.length > 0 || !preload.hasMore)
+  ) {
+    downloadFolderItems.value = preload.awemeList.slice()
+    downloadFolderCursor.value =
+      preload.cursor !== undefined && preload.cursor !== null
+        ? String(preload.cursor)
+        : ''
+    downloadFolderHasMore.value = !!preload.hasMore
+  } else {
+    downloadFolderItems.value = []
+    downloadFolderCursor.value = ''
+    downloadFolderHasMore.value = true
+  }
+  showFolderDownloadDialog.value = true
+}
+
+// 批量下载前按顺序分页加载该收藏夹的全部作品
+const loadAllFolderDownloadAwemes = async (signal: AbortSignal) => {
+  const folder = downloadFolder.value
+  if (!folder) return []
+  if (!downloadFolderHasMore.value) return downloadFolderItems.value.slice()
+
+  let items = downloadFolderItems.value.slice()
+  let cursor = downloadFolderCursor.value ? String(downloadFolderCursor.value) : ''
+  let stagnantRounds = 0
+  while (downloadFolderHasMore.value) {
+    if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+    const prevCursor = cursor
+    const res = await apis.getUserCollectFloderDetail(
+      folder.collects_id_str,
+      20,
+      cursor
+    )
+    const incoming = Array.isArray(res.aweme_list) ? res.aweme_list : []
+    const beforeCount = items.length
+    const seen = new Set(items.map((item) => item.aweme_id))
+    for (const item of incoming) {
+      if (item?.aweme_id && !seen.has(item.aweme_id)) {
+        seen.add(item.aweme_id)
+        items.push(item)
+      }
+    }
+    downloadFolderItems.value = items
+    // 接口有时返回数字 cursor，有时返回字符串，统一转成字符串后再比较与透传
+    const rawCursor = (res as any).cursor
+    const nextCursor =
+      rawCursor !== undefined && rawCursor !== null ? String(rawCursor) : ''
+    if (nextCursor !== '') cursor = nextCursor
+    downloadFolderCursor.value = cursor
+    const addedCount = items.length - beforeCount
+    stagnantRounds = addedCount > 0 ? 0 : stagnantRounds + 1
+    if (
+      !res.has_more ||
+      !incoming.length ||
+      nextCursor === prevCursor ||
+      stagnantRounds >= 3
+    ) {
+      downloadFolderHasMore.value = false
+      break
+    }
+    await sleep(1000 + Math.random() * 1000, signal)
+  }
+  return items
+}
 
 // 定义事件
 const emit = defineEmits<{
@@ -302,6 +388,31 @@ const currentListLength = computed(() => {
   return listLength.value
 })
 
+// 当前收藏夹详情内的视频列表，供批量下载使用
+const currentAwemeList = computed<IAwemeInfo[]>(() => {
+  if (isDetailMode.value) {
+    return folderDetailRef.value?.awemeList ?? []
+  }
+  return []
+})
+
+const currentHasMore = computed(() => {
+  if (isDetailMode.value) {
+    return folderDetailRef.value?.hasMore ?? false
+  }
+  return false
+})
+
+// 批量下载前加载当前收藏夹内的全部作品
+const loadAllCurrentAwemes = async (
+  signal: AbortSignal
+): Promise<IAwemeInfo[]> => {
+  if (isDetailMode.value) {
+    return (await folderDetailRef.value?.loadAllAwemes(signal)) ?? []
+  }
+  return []
+}
+
 // 清空当前选中状态
 const clearCurrentSelection = () => {
   if (isDetailMode.value) {
@@ -344,6 +455,9 @@ defineExpose({
   selectedFolder,
   currentSelectedIds,
   currentListLength,
+  currentAwemeList,
+  currentHasMore,
+  loadAllCurrentAwemes,
   clearCurrentSelection,
   toggleCurrentSelectAll,
   deleteCurrentSelected,
@@ -377,6 +491,7 @@ defineExpose({
             @edit="handleEditFolder"
             @delete="handleDeleteFolder"
             @add-video="handleAddVideoToFolder"
+            @download="handleDownloadFolder"
           />
           <Loading :show="isLoadingMore" />
           <list-footer v-if="!hasMore" />
@@ -426,6 +541,14 @@ defineExpose({
     v-model="showAddCollectDialog"
     :folder="currentFolder"
     @success="handleAddCollectSuccess"
+  />
+
+  <!-- 下载整个收藏夹 -->
+  <BatchDownloadDialog
+    v-model="showFolderDownloadDialog"
+    :items="downloadFolderItems"
+    :has-more="downloadFolderHasMore"
+    :load-all="loadAllFolderDownloadAwemes"
   />
 </template>
 

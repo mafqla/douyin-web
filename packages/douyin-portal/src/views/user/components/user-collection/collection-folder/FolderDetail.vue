@@ -12,6 +12,7 @@ import UserError from '../../user-error/UserError.vue'
 import SidebarModalPlayer from '@/views/player/SidebarModalPlayer.vue'
 import type { ICollectsItem } from '@/api/types/request-response/userCollectsListRes'
 import type { IAwemeInfo } from '@/api/types/common/aweme'
+import { sleep } from '@/utils/videoDownload'
 import apis from '@/api/apis'
 import { useSidebarStore } from '@/stores/sidebar'
 import { useWindowInfiniteScroll } from '@/composables'
@@ -65,7 +66,10 @@ const getFolderVideoList = async () => {
       ...folderVideoList.value,
       ...(res.aweme_list || [])
     ]
-    cursor.value = res.cursor
+    cursor.value =
+      res.cursor !== undefined && res.cursor !== null
+        ? String(res.cursor)
+        : ''
     loading.value = false
     isLoadingMore.value = false
     if (!res.has_more) {
@@ -76,6 +80,54 @@ const getFolderVideoList = async () => {
     hasMore.value = false
     isLoadingMore.value = false
   } finally {
+    isLoadingMore.value = false
+  }
+}
+
+// 批量下载前按顺序加载收藏夹内全部作品（分页节流，避免触发风控）
+const loadAllAwemes = async (signal: AbortSignal) => {
+  if (!hasMore.value) return folderVideoList.value.slice()
+  isLoadingMore.value = true
+  try {
+    let stagnantRounds = 0
+    while (hasMore.value) {
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+      const prevCursor = cursor.value
+      const res = await apis.getUserCollectFloderDetail(
+        props.folder.collects_id_str,
+        count.value,
+        cursor.value
+      )
+      const incoming = Array.isArray(res.aweme_list) ? res.aweme_list : []
+      const seen = new Set(folderVideoList.value.map((item) => item.aweme_id))
+      const merged = folderVideoList.value.slice()
+      for (const item of incoming) {
+        if (item?.aweme_id && !seen.has(item.aweme_id)) {
+          seen.add(item.aweme_id)
+          merged.push(item)
+        }
+      }
+      const addedCount = merged.length - folderVideoList.value.length
+      folderVideoList.value = merged
+      const rawCursor = (res as any).cursor
+      const nextCursor =
+        rawCursor !== undefined && rawCursor !== null ? String(rawCursor) : ''
+      if (nextCursor !== '') cursor.value = nextCursor
+      stagnantRounds = addedCount > 0 ? 0 : stagnantRounds + 1
+      if (
+        !res.has_more ||
+        !incoming.length ||
+        nextCursor === prevCursor ||
+        stagnantRounds >= 3
+      ) {
+        hasMore.value = false
+        break
+      }
+      await sleep(1000 + Math.random() * 1000, signal)
+    }
+    return folderVideoList.value.slice()
+  } finally {
+    loading.value = false
     isLoadingMore.value = false
   }
 }
@@ -234,6 +286,9 @@ const deleteSelected = async () => {
 defineExpose({
   selectedIds,
   listLength,
+  hasMore,
+  awemeList: folderVideoList,
+  loadAllAwemes,
   clearSelection,
   toggleSelectAll,
   deleteSelected

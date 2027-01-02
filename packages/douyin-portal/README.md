@@ -83,6 +83,12 @@ pnpm portal
 | `pnpm lint` | ESLint 检查并自动修复 |
 | `pnpm format` | Prettier 格式化源码 |
 
+## 相关文档
+
+- [根目录 README](../../README.md)
+- [使用与部署指南](../../docs/USAGE.md)
+- [功能更新日志](../../CHANGELOG.md)
+
 ## 说明
 
 - 播放器设置、主题等状态持久化在浏览器本地存储。

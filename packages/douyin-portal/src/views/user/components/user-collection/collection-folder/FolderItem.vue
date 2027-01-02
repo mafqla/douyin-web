@@ -27,6 +27,7 @@ const emit = defineEmits<{
   edit: [folder: ICollectsItem]
   delete: [folder: ICollectsItem]
   addVideo: [folder: ICollectsItem]
+  download: [folder: ICollectsItem]
 }>()
 
 // 获取前6张封面图片
@@ -72,6 +73,13 @@ const handleAddVideo = (event: Event) => {
   event.preventDefault()
   event.stopPropagation()
   emit('addVideo', props.folder)
+}
+
+// 下载整个收藏夹
+const handleDownload = (event: Event) => {
+  event.preventDefault()
+  event.stopPropagation()
+  emit('download', props.folder)
 }
 </script>
 
@@ -151,6 +159,7 @@ const handleAddVideo = (event: Event) => {
             </div>
           </template>
           <template #content>
+            <div class="more-menu-item" @click="handleDownload">下载整个收藏夹</div>
             <div class="more-menu-item" @click="handleAddVideo">添加视频</div>
             <div class="more-menu-item" @click="handleEdit">编辑收藏夹</div>
             <div class="more-menu-item delete" @click="handleDelete">

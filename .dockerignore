@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+.claude
+node_modules
+**/node_modules
+dist
+**/dist
+.tmp
+**/.tmp
+release
+docs
+*.log
+.DS_Store

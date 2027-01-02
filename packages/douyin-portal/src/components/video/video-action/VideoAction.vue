@@ -143,6 +143,64 @@ watchEffect(() => {
 const showLikeBox = ref(false)
 //是否显示comment-box
 const showCommentBox = ref(false)
+// 触碰/触屏提示自动收起定时器
+let likeTipTimer: number | null = null
+let commentTipTimer: number | null = null
+const TIP_AUTO_HIDE_DELAY = 1500
+const clearTipTimer = (timer: number | null) => {
+  if (timer) window.clearTimeout(timer)
+}
+const showLikeTip = (autoHide = false) => {
+  clearTipTimer(likeTipTimer)
+  likeTipTimer = null
+  showLikeBox.value = true
+  if (autoHide) {
+    likeTipTimer = window.setTimeout(() => {
+      showLikeBox.value = false
+      likeTipTimer = null
+    }, TIP_AUTO_HIDE_DELAY)
+  }
+}
+const hideLikeTip = () => {
+  clearTipTimer(likeTipTimer)
+  likeTipTimer = null
+  showLikeBox.value = false
+}
+const showCommentTip = (autoHide = false) => {
+  clearTipTimer(commentTipTimer)
+  commentTipTimer = null
+  showCommentBox.value = true
+  if (autoHide) {
+    commentTipTimer = window.setTimeout(() => {
+      showCommentBox.value = false
+      commentTipTimer = null
+    }, TIP_AUTO_HIDE_DELAY)
+  }
+}
+const hideCommentTip = () => {
+  clearTipTimer(commentTipTimer)
+  commentTipTimer = null
+  showCommentBox.value = false
+}
+// 鼠标悬停保持显示，触屏触碰（pointerType=touch/pen）短暂显示后自动收起
+const handleLikeTipEnter = (event: PointerEvent) => {
+  showLikeTip(event.pointerType !== 'mouse')
+}
+const handleLikeTipLeave = (event: PointerEvent) => {
+  if (event.pointerType === 'mouse') hideLikeTip()
+}
+const handleLikeTipPress = (event: PointerEvent) => {
+  showLikeTip(event.pointerType !== 'mouse')
+}
+const handleCommentTipEnter = (event: PointerEvent) => {
+  showCommentTip(event.pointerType !== 'mouse')
+}
+const handleCommentTipLeave = (event: PointerEvent) => {
+  if (event.pointerType === 'mouse') hideCommentTip()
+}
+const handleCommentTipPress = (event: PointerEvent) => {
+  showCommentTip(event.pointerType !== 'mouse')
+}
 //是否显示收藏夹面板
 const showCollectionPanel = ref(false)
 // 新建收藏夹弹框是否打开
@@ -279,6 +337,10 @@ onUnmounted(() => {
     clearTimeout(likePopTimer)
     likePopTimer = null
   }
+  clearTipTimer(likeTipTimer)
+  clearTipTimer(commentTipTimer)
+  likeTipTimer = null
+  commentTipTimer = null
 })
 </script>
 
@@ -313,23 +375,12 @@ onUnmounted(() => {
       <div
         class="video-action-item"
         @click="handleLike"
-        @mouseenter="showLikeBox = true"
-        @mouseleave="showLikeBox = false"
+        @pointerenter="handleLikeTipEnter"
+        @pointerleave="handleLikeTipLeave"
+        @pointerdown="handleLikeTipPress"
+        @pointercancel="handleLikeTipLeave"
       >
         <div class="like-box postion swiper" v-if="showLikeBox">
-          <svg
-            width="4"
-            height="17"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            class="like-box-icon postion"
-            viewBox="0 0 4 17"
-          >
-            <path
-              d="M0 0a8 8 0 002.168 5.476l1.174 1.25a2 2 0 010 2.738l-1.174 1.25A8 8 0 000 16.19V0z"
-              fill="#323442"
-            ></path>
-          </svg>
           <div class="like-box-title">
             点赞<span class="like-box-text">Z</span>
           </div>
@@ -342,23 +393,12 @@ onUnmounted(() => {
       <div
         class="video-action-item"
         @click="$emit('toggleComments')"
-        @mouseenter="showCommentBox = true"
-        @mouseleave="showCommentBox = false"
+        @pointerenter="handleCommentTipEnter"
+        @pointerleave="handleCommentTipLeave"
+        @pointerdown="handleCommentTipPress"
+        @pointercancel="handleCommentTipLeave"
       >
         <div class="like-box postion swiper" v-if="showCommentBox">
-          <svg
-            width="4"
-            height="17"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            class="like-box-icon postion"
-            viewBox="0 0 4 17"
-          >
-            <path
-              d="M0 0a8 8 0 002.168 5.476l1.174 1.25a2 2 0 010 2.738l-1.174 1.25A8 8 0 000 16.19V0z"
-              fill="#323442"
-            ></path>
-          </svg>
           <div class="like-box-title">
             评论<span class="like-box-text">X</span>
           </div>
@@ -651,14 +691,17 @@ onUnmounted(() => {
 }
 
 .like-box {
-  background-color: var(--color-bg-toast);
-  border-radius: 6px;
-  color: var(--color-const-text-white);
+  background-color: #252632;
+  border-radius: 12px;
+  color: #fff;
   font-size: 12px;
   font-weight: 400;
-  line-height: 40px;
+  line-height: 42px;
   position: absolute;
   text-align: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
 
   &.postion {
     right: calc(100% + 10px);
@@ -667,31 +710,34 @@ onUnmounted(() => {
   }
 
   &.swiper {
-    background-color: var(--color-bg-toast);
+    background-color: #252632;
     top: 10px !important;
     transform: translateY(0) !important;
   }
 
-  .like-box-icon {
+  // 右侧气泡尾巴，与气泡同色并保持圆润尖角
+  &::after {
+    content: '';
     position: absolute;
-
-    &.postion {
-      right: -4px;
-      top: 50%;
-      transform: translateY(-50%);
-    }
+    top: 50%;
+    right: -4px;
+    width: 10px;
+    height: 10px;
+    background-color: #252632;
+    border-radius: 3px;
+    transform: translateY(-50%) rotate(45deg);
   }
 
   .like-box-title {
-    padding: 0 16px;
+    padding: 0 12px;
     white-space: nowrap;
 
     .like-box-text {
       align-items: center;
       background: #fff;
       border: 1px solid #fff;
-      border-radius: 3px;
-      color: #323442;
+      border-radius: 6px;
+      color: #252632;
       display: flex;
       display: inline-flex;
       font-size: 13px;

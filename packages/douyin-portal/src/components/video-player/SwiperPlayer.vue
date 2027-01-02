@@ -577,50 +577,50 @@ const thumbnail = computed(() => {
           text-align: center;
           padding: 20px;
           max-width: 280px;
-        }
 
-        .swiper-paid-lock {
-          width: 58px;
-          height: 58px;
-          border-radius: 50%;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          background: rgba(255, 221, 153, 0.16);
-          color: #ffdd99;
-          border: 1px solid rgba(255, 221, 153, 0.35);
-          margin-bottom: 14px;
-        }
+          .swiper-paid-lock {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 221, 153, 0.16);
+            color: #ffdd99;
+            border: 1px solid rgba(255, 221, 153, 0.35);
+            margin-bottom: 14px;
+          }
 
-        .swiper-paid-title {
-          color: #fff;
-          font-size: 20px;
-          font-weight: 600;
-          line-height: 28px;
-        }
+          .swiper-paid-title {
+            color: #fff;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 28px;
+          }
 
-        .swiper-paid-desc {
-          margin-top: 8px;
-          color: rgba(255, 255, 255, 0.72);
-          font-size: 13px;
-          line-height: 20px;
-        }
+          .swiper-paid-desc {
+            margin-top: 8px;
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 13px;
+            line-height: 20px;
+          }
 
-        .swiper-paid-btn {
-          margin-top: 18px;
-          height: 38px;
-          padding: 0 24px;
-          border: 0;
-          border-radius: 6px;
-          background: #ffdd99;
-          color: #703a17;
-          font-size: 14px;
-          font-weight: 600;
-          font-family: inherit;
-          cursor: pointer;
+          .swiper-paid-btn {
+            margin-top: 18px;
+            height: 38px;
+            padding: 0 24px;
+            border: 0;
+            border-radius: 6px;
+            background: #ffdd99;
+            color: #703a17;
+            font-size: 14px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
 
-          &:hover {
-            background: #ffe7b8;
+            &:hover {
+              background: #ffe7b8;
+            }
           }
         }
       }
@@ -662,6 +662,7 @@ const thumbnail = computed(() => {
       }
     }
   }
+}
 
   .video-blur {
     bottom: 0;

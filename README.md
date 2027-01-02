@@ -62,8 +62,15 @@ pnpm portal
 
 ## 文档
 
+- [使用与部署指南](docs/USAGE.md)
+- [功能更新日志](CHANGELOG.md)
 - [douyin-portal 使用与开发说明](packages/douyin-portal/README.md)
 - [功能演示视频](docs/videos/douyin-portal-demo.mp4)
+
+## 部署与发布
+
+- Docker：`bash scripts/docker-build.sh latest`，构建后可参照 [使用与部署指南](docs/USAGE.md) 运行容器并配置 `API_UPSTREAM`。
+- GitHub Release：推送 `v*` 标签（如 `v1.0.0`）会触发 `.github/workflows/release.yml` 自动构建并上传版本包。
 
 ## 说明
 

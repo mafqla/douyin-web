@@ -25,6 +25,12 @@ interface Props {
   showMoveTo?: boolean
   // 移动到按钮文本
   moveToText?: string
+  // 是否显示下载按钮
+  showDownload?: boolean
+  // 下载按钮是否禁用
+  downloadDisabled?: boolean
+  // 下载按钮文本
+  downloadText?: string
 }
 
 interface Emits {
@@ -36,6 +42,8 @@ interface Emits {
   (e: 'add-to-collection'): void
   // 点击移动到按钮事件
   (e: 'move-to'): void
+  // 点击下载按钮事件
+  (e: 'download'): void
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -47,7 +55,10 @@ const props = withDefaults(defineProps<Props>(), {
   showAddToCollection: false,
   addToCollectionText: '加入收藏',
   showMoveTo: false,
-  moveToText: '移动到'
+  moveToText: '移动到',
+  showDownload: false,
+  downloadDisabled: false,
+  downloadText: '下载'
 })
 
 const emit = defineEmits<Emits>()
@@ -99,6 +110,13 @@ const handleAddToCollection = () => {
 const handleMoveTo = () => {
   if (!isActionDisabled.value) {
     emit('move-to')
+  }
+}
+
+// 处理下载按钮点击（未选中时也可打开弹框下载全部）
+const handleDownload = () => {
+  if (!props.downloadDisabled) {
+    emit('download')
   }
 }
 </script>
@@ -225,6 +243,35 @@ const handleMoveTo = () => {
           </svg>
         </span>
         <span class="action-text">{{ moveToText }}</span>
+      </div>
+
+      <!-- 下载按钮（支持下载已选或全部已加载作品） -->
+      <div
+        v-if="showDownload"
+        class="action-btn"
+        :class="{ disabled: downloadDisabled }"
+        @click="handleDownload"
+      >
+        <span class="action-icon">
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+            width="1em"
+            height="1em"
+            focusable="false"
+          >
+            <path
+              d="M8.00016 1.33325C8.36835 1.33325 8.66683 1.63173 8.66683 1.99992V9.72525L10.861 7.53025L10.9326 7.47025C11.1987 7.27661 11.579 7.30245 11.8146 7.538L11.8763 7.60959C12.0699 7.87565 12.0441 8.25598 11.8085 8.49159L8.47416 11.8259C8.21416 12.0859 7.78616 12.0859 7.52616 11.8259L4.19183 8.49159C3.92667 8.22642 3.92667 7.79341 4.19183 7.52825C4.457 7.26308 4.89001 7.26308 5.15517 7.52825L7.3335 9.70625V1.99992C7.3335 1.63173 7.63197 1.33325 8.00016 1.33325Z"
+              fill="currentColor"
+            />
+            <path
+              d="M12.6668 12.6666H3.3335C2.96531 12.6666 2.66683 12.9651 2.66683 13.3333C2.66683 13.7014 2.96531 13.9999 3.3335 13.9999H12.6668C13.035 13.9999 13.3335 13.7014 13.3335 13.3333C13.3335 12.9651 13.035 12.6666 12.6668 12.6666Z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+        <span class="action-text">{{ downloadText }}</span>
       </div>
 
       <!-- 额外操作按钮插槽（放在删除按钮旁边） -->

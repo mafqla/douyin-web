@@ -6,6 +6,7 @@ import UserError from '../../user-error/UserError.vue'
 import VideoItem from '@/components/video/video-list/VideoItem.vue'
 import ModalPlayer from '@/views/player/ModalPlayer.vue'
 import type { IAwemeInfo } from '@/api/types/common/aweme'
+import { sleep } from '@/utils/videoDownload'
 import apis from '@/api/apis'
 
 // 接收 props
@@ -55,6 +56,55 @@ const getUserCollectVideoList = async () => {
     hasMore.value = false
     isLoadingMore.value = false
   } finally {
+    isLoadingMore.value = false
+  }
+}
+
+// 批量下载前按顺序加载全部收藏视频（分页节流，避免触发风控）
+const loadAllAwemes = async (signal: AbortSignal) => {
+  if (!hasMore.value) return collectionVideoList.value.slice()
+  isLoadingMore.value = true
+  try {
+    let stagnantRounds = 0
+    while (hasMore.value) {
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError')
+      const prevCursor = cursor.value
+      const res = await apis.getUserCollectVideo(count.value, cursor.value)
+      const incoming = Array.isArray(res.aweme_list) ? res.aweme_list : []
+      const seen = new Set(
+        collectionVideoList.value.map((item) => item.aweme_id)
+      )
+      const merged = collectionVideoList.value.slice()
+      for (const item of incoming) {
+        if (item?.aweme_id && !seen.has(item.aweme_id)) {
+          seen.add(item.aweme_id)
+          merged.push(item)
+        }
+      }
+      const addedCount = merged.length - collectionVideoList.value.length
+      collectionVideoList.value = merged
+      const rawCursor = (res as any).cursor
+      const nextCursor =
+        rawCursor !== undefined && rawCursor !== null ? String(rawCursor) : ''
+      if (nextCursor !== '') {
+        // 接口可能返回数字或字符串 cursor，保留原始值并统一按字符串比较
+        cursor.value = rawCursor as number
+      }
+      stagnantRounds = addedCount > 0 ? 0 : stagnantRounds + 1
+      if (
+        !res.has_more ||
+        !incoming.length ||
+        nextCursor === String(prevCursor) ||
+        stagnantRounds >= 3
+      ) {
+        hasMore.value = false
+        break
+      }
+      await sleep(1000 + Math.random() * 1000, signal)
+    }
+    return collectionVideoList.value.slice()
+  } finally {
+    loading.value = false
     isLoadingMore.value = false
   }
 }
@@ -161,6 +211,9 @@ const deleteSelected = async () => {
 defineExpose({
   selectedIds,
   listLength,
+  hasMore,
+  awemeList: collectionVideoList,
+  loadAllAwemes,
   clearSelection,
   toggleSelectAll,
   deleteSelected

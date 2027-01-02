@@ -5,6 +5,7 @@ import apis from '@/api/apis'
 import LivePreviewPlayer from '@/components/video-player/LivePreviewPlayer.vue'
 import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 import SharePanel from '@/components/video/video-action/SharePanel.vue'
+import LiveRecordPanel from './components/LiveRecordPanel.vue'
 import { playerSettingStore } from '@/stores/playerSetting'
 import {
   LIVE_DANMAKU_AREA_OPTIONS,
@@ -14,6 +15,11 @@ import {
 } from '@/stores/liveDanmaku'
 import { formatCount, getStreamUrls, pickUrl } from '@/utils/channelFormat'
 import { liveGiftSettingStore } from '@/stores/liveGiftSetting'
+import {
+  formatRecordingDuration,
+  liveRecordContext,
+  liveRecordState
+} from '@/utils/liveRecording'
 
 interface GiftItem {
   id: string | number
@@ -62,6 +68,14 @@ const gifts = ref<GiftItem[]>([])
 const giftLoaded = ref(false)
 const showGiftPanel = ref(false)
 const showSharePanel = ref(false)
+const showRecordPanel = ref(false)
+let isRoomUnmounted = false
+let loadRoomSeq = 0
+const recordEntryText = computed(() =>
+  liveRecordState.isRecording
+    ? formatRecordingDuration(liveRecordState.elapsedMs)
+    : '录播'
+)
 let shareHideTimer: number | null = null
 const selectedGift = ref<GiftItem | null>(null)
 const giftPanelTabs = ['推荐', '跨年', '展馆', '发现', '粉丝团', '等级', '背包'] as const
@@ -136,6 +150,16 @@ const cover = computed(() => pickUrl(room.value?.cover) || pickUrl(owner.value?.
 const ownerName = computed(() => owner.value?.nickname || room.value?.owner?.nickname || '主播')
 const ownerAvatar = computed(() => pickUrl(owner.value?.avatar_thumb) || pickUrl(room.value?.owner?.avatar_thumb))
 const roomTitle = computed(() => room.value?.title || '精彩直播')
+
+watch(
+  [roomId, roomTitle, ownerName],
+  ([id, title, name]) => {
+    liveRecordContext.roomId = String(id || '')
+    liveRecordContext.roomTitle = String(title || '')
+    liveRecordContext.ownerName = String(name || '')
+  },
+  { immediate: true }
+)
 const shareUrl = computed(() => {
   if (webRid.value) return `https://live.douyin.com/${webRid.value}`
   if (typeof window !== 'undefined') {
@@ -308,16 +332,21 @@ async function enterLive(roomIdStr: string, webRidStr: string) {
 }
 
 async function loadRoom() {
+  isRoomUnmounted = false
+  const seq = ++loadRoomSeq
   stopImPolling()
+  stopAudienceRankPolling()
   hideSharePanel()
   loading.value = true
   errorMsg.value = ''
   streamUnavailable.value = false
   try {
     let { res, rm } = await enterLive(roomId.value, webRid.value)
+    if (isRoomUnmounted || seq !== loadRoomSeq) return
     // 兼容 /live/<web_rid> 或缺少 web_rid 的旧链接：用路径值作为 web_rid 再查一次
     if (!rm && roomId.value) {
       const alt = await enterLive('', roomId.value)
+      if (isRoomUnmounted || seq !== loadRoomSeq) return
       if (alt.rm) {
         res = alt.res
         rm = alt.rm
@@ -325,6 +354,7 @@ async function loadRoom() {
     }
     if (!rm && webRid.value) {
       const alt = await enterLive('', webRid.value)
+      if (isRoomUnmounted || seq !== loadRoomSeq) return
       if (alt.rm) {
         res = alt.res
         rm = alt.rm
@@ -333,6 +363,7 @@ async function loadRoom() {
     if (!rm) {
       throw new Error(res?.data?.message || res?.status_msg || '未获取到直播间信息')
     }
+    if (isRoomUnmounted || seq !== loadRoomSeq) return
 
     room.value = rm
     owner.value = rm.owner || res?.data?.user || {}
@@ -352,16 +383,21 @@ async function loadRoom() {
     msgSeed = 10
     audienceRankViewers.value = []
     stopAudienceRankPolling()
-    loadAudienceRank()
-    startAudienceRankPolling()
-    loadGifts()
-    startImPolling()
+    if (!document.hidden) {
+      loadAudienceRank()
+      startAudienceRankPolling()
+      loadGifts()
+      startImPolling()
+    }
   } catch (e: any) {
+    if (isRoomUnmounted || seq !== loadRoomSeq) return
     errorMsg.value = e?.message || '直播间加载失败，请稍后再试'
   } finally {
+    if (isRoomUnmounted || seq !== loadRoomSeq) return
     loading.value = false
     nextTick(() => {
-      if (errorMsg.value) return
+      if (isRoomUnmounted || seq !== loadRoomSeq) return
+      if (errorMsg.value || document.hidden) return
       startDanmakuLoop()
       scrollChatBottom()
     })
@@ -436,9 +472,12 @@ async function loadAudienceRank() {
 
 function startAudienceRankPolling() {
   stopAudienceRankPolling()
+  if (isRoomUnmounted || document.hidden) return
   const schedule = () => {
+    if (isRoomUnmounted) return
     audienceTimer = window.setTimeout(async () => {
       audienceTimer = null
+      if (isRoomUnmounted) return
       if (!document.hidden) await loadAudienceRank()
       schedule()
     }, 20000)
@@ -540,12 +579,14 @@ async function pollImOnce() {
 }
 
 async function pollImLoop() {
+  if (isRoomUnmounted || document.hidden) return
   await pollImOnce()
-  if (imStopped || imTimer !== null) return
+  if (imStopped || imTimer !== null || isRoomUnmounted || document.hidden) return
   const schedule = () => {
-    if (imStopped) return
+    if (imStopped || isRoomUnmounted || document.hidden) return
     imTimer = window.setTimeout(async () => {
       imTimer = null
+      if (isRoomUnmounted || document.hidden) return
       if (!document.hidden) await pollImOnce()
       schedule()
     }, 1500)
@@ -555,6 +596,7 @@ async function pollImLoop() {
 
 function startImPolling() {
   stopImPolling()
+  if (isRoomUnmounted || document.hidden) return
   imStopped = false
   pollImLoop()
 }
@@ -824,7 +866,22 @@ function goBack() {
 }
 
 function handleVisibilityChange() {
-  if (!document.hidden && !imStopped) pollImOnce()
+  if (isRoomUnmounted) return
+  if (!document.hidden) {
+    if (room.value?.id_str) {
+      startImPolling()
+      startAudienceRankPolling()
+      startDanmakuLoop()
+      startDynamicBackgroundLoop()
+    }
+  } else {
+    stopImPolling()
+    stopAudienceRankPolling()
+    if (danmakuRaf) cancelAnimationFrame(danmakuRaf)
+    danmakuRaf = 0
+    if (dynamicBgRaf) cancelAnimationFrame(dynamicBgRaf)
+    dynamicBgRaf = 0
+  }
 }
 
 function handleGlobalKeydown(e: KeyboardEvent) {
@@ -926,6 +983,8 @@ function startDynamicBackgroundLoop() {
 }
 
 onBeforeUnmount(() => {
+  isRoomUnmounted = true
+  loadRoomSeq += 1
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   window.removeEventListener('keydown', handleGlobalKeydown)
   if (shareHideTimer !== null) {
@@ -1050,6 +1109,16 @@ watch(
             </div>
 
             <div class="topbar-right">
+              <button
+                type="button"
+                class="record-entry-btn"
+                :class="{ recording: liveRecordState.isRecording }"
+                aria-label="录播与回放"
+                @click="showRecordPanel = true"
+              >
+                <span class="record-entry-dot"></span>
+                <span>{{ recordEntryText }}</span>
+              </button>
               <button type="button" class="rank-card" @click="showToast('人气榜功能即将开放')">
                 <span class="rank-title">人气榜</span>
                 <span class="rank-num">100+</span>
@@ -1400,6 +1469,10 @@ watch(
       <transition name="toast">
         <div v-if="toast" class="room-toast">{{ toast }}</div>
       </transition>
+      <LiveRecordPanel
+        v-if="showRecordPanel"
+        @close="showRecordPanel = false"
+      />
     </template>
   </div>
 </template>
@@ -2472,7 +2545,58 @@ watch(
 }
 
 .topbar-right {
-  gap: 0;
+  gap: 8px;
+}
+
+.record-entry-btn {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.24);
+  color: rgba(255, 255, 255, 0.95);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 32px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+  transition: background 0.16s ease;
+}
+
+.record-entry-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.record-entry-btn.recording {
+  background: rgba(254, 44, 85, 0.26);
+}
+
+.record-entry-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fe2c55;
+  flex: 0 0 6px;
+}
+
+.record-entry-btn.recording .record-entry-dot {
+  animation: record-entry-pulse 1.2s ease-out infinite;
+}
+
+@keyframes record-entry-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(254, 44, 85, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 5px rgba(254, 44, 85, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(254, 44, 85, 0);
+  }
 }
 
 .rank-card {
@@ -3285,6 +3409,7 @@ watch(
 .stage-player-wrap :deep(.xgplayer-live-danmaku-setting) { order: 5; }
 .stage-player-wrap :deep(.xgplayer-live-rotate) { order: 6; }
 .stage-player-wrap :deep(.xgplayer-clarity-switch) { order: 7; }
+.stage-player-wrap :deep(.xgplayer-live-record) { order: 8; }
 .stage-player-wrap :deep(.xgplayer-definition) { display: none !important; }
 
 /* 隐藏直播场景不需要的播放按钮外圈/进度条 */

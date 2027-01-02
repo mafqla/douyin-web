@@ -47,6 +47,7 @@ declare module 'vue' {
     DiscoverRecommend: typeof import('./src/components/discover/discover-recommend/DiscoverRecommend.vue')['default']
     DiscoverVideo: typeof import('./src/components/discover/discover-item/DiscoverVideo.vue')['default']
     DownloadBtn: typeof import('./src/components/base/DownloadBtn.vue')['default']
+    DownloadProgressPanel: typeof import('./src/components/base/DownloadProgressPanel.vue')['default']
     DyAvatar: typeof import('./src/components/base/DyAvatar.vue')['default']
     DyDialog: typeof import('./src/components/base/dy-dialog/DyDialog.vue')['default']
     DyInput: typeof import('./src/components/base/dy-input/DyInput.vue')['default']

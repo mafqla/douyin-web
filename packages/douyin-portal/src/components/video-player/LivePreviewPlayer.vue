@@ -10,6 +10,7 @@ import LiveRefresh from './plugin/live-refresh/liveRefresh'
 import FlvPlayer from 'xgplayer-flv'
 import HlsPlayer from 'xgplayer-hls'
 import { toMediaProxyUrl } from '@/utils/mediaProxy'
+import { liveRecordState } from '@/utils/liveRecording'
 
 interface LivePreviewPlayerProps {
   url: string | string[]
@@ -172,12 +173,13 @@ const liveClarityList = computed<ClarityOption[]>(() => {
   const pushOption = (key: string, label: string, level: number) => {
     if (result.some((item) => item.value === key)) return
     const main = data?.[key]?.main || {}
-    const rawUrl = main?.hls || main?.flv || ''
+    // 优先 FLV：经本地媒体代理补 Referer 后可稳定拉流，HLS 子清单偶发鉴权/黑屏
+    const rawUrl = main?.flv || main?.hls || ''
     if (!rawUrl) return
     const proxied = toMediaProxyUrl(rawUrl)
     if (!proxied) return
     const urls = [proxied]
-    const backupRaw = main?.hls ? main?.flv : main?.hls
+    const backupRaw = main?.flv ? main?.hls : main?.flv
     const backup = backupRaw ? toMediaProxyUrl(backupRaw) : ''
     if (backup && !urls.includes(backup)) urls.push(backup)
     result.push({
@@ -343,10 +345,93 @@ const ISSUE_THRESHOLD = 2 // 连续检测到问题的次数阈值
 
 let streamCheckTimer: ReturnType<typeof setInterval> | null = null
 let stallCheckTimer: ReturnType<typeof setTimeout> | null = null
+let roomRetryTimer: number | null = null
+let delayedCheckTimer: number | null = null
+let latencyAbortController: AbortController | null = null
+let isUnmounted = false
+const isPageVisible = ref(
+  typeof document === 'undefined' ? true : !document.hidden
+)
 let lastPlaybackTime = 0
 let stallStartTime = 0
 let loadStartTime = 0
 let consecutiveIssueCount = 0 // 连续检测到问题的次数
+
+const clearRoomRetryTimer = () => {
+  if (roomRetryTimer) {
+    window.clearTimeout(roomRetryTimer)
+    roomRetryTimer = null
+  }
+}
+
+const clearDelayedCheckTimer = () => {
+  if (delayedCheckTimer !== null) {
+    window.clearTimeout(delayedCheckTimer)
+    delayedCheckTimer = null
+  }
+}
+
+const cancelLatencyMeasure = () => {
+  if (latencyAbortController) {
+    latencyAbortController.abort()
+    latencyAbortController = null
+  }
+}
+
+const keepAliveForRecording = computed(
+  () => Boolean(props.roomMode) && liveRecordState.isRecording
+)
+
+const canPullStream = () =>
+  !isUnmounted &&
+  Boolean(props.isPlay) &&
+  (isPageVisible.value || keepAliveForRecording.value)
+
+const scheduleDelayedStreamCheck = (delay: number) => {
+  clearDelayedCheckTimer()
+  delayedCheckTimer = window.setTimeout(() => {
+    delayedCheckTimer = null
+    isSwitchingStream.value = false
+    if (!canPullStream()) return
+    startStreamCheck()
+  }, delay)
+}
+
+/**
+ * 直播间所有线路都失败/黑屏时，不直接判死，自动重置线路并重建播放器重试
+ */
+const retryAllStreams = () => {
+  if (!canPullStream()) return
+  clearRoomRetryTimer()
+  failedStreamIndexes.value = new Set()
+  currentStreamIndex.value = 0
+  playerKey.value = Date.now()
+  lastSwitchTime = 0
+  isSwitchingStream.value = true
+  isStreamAvailable.value = true
+  streamCheckMessage.value = ''
+  consecutiveIssueCount = 0
+  lastPlaybackTime = 0
+  stallStartTime = 0
+  loadStartTime = 0
+  scheduleDelayedStreamCheck(1200)
+}
+
+const scheduleRoomRetry = (message: string, delay = 6000) => {
+  if (!canPullStream()) return
+  if (roomRetryTimer) {
+    streamCheckMessage.value = message
+    return
+  }
+  stopStreamCheck()
+  isStreamAvailable.value = false
+  streamCheckMessage.value = message
+  roomRetryTimer = window.setTimeout(() => {
+    roomRetryTimer = null
+    if (!canPullStream()) return
+    if (props.roomMode) retryAllStreams()
+  }, delay)
+}
 
 /**
  * 检测视频是否黑屏
@@ -380,7 +465,8 @@ const checkBlackFrame = (video: HTMLVideoElement): boolean => {
     }
 
     const avgBrightness = totalBrightness / pixelCount
-    return avgBrightness < BLACK_FRAME_THRESHOLD
+    const threshold = props.roomMode ? 4 : BLACK_FRAME_THRESHOLD
+    return avgBrightness < threshold
   } catch {
     // 跨域或其他错误时返回 false（假设不是黑屏）
     return false
@@ -427,7 +513,7 @@ const checkPlaybackStall = (video: HTMLVideoElement): boolean => {
     // 播放时间没有变化
     if (stallStartTime === 0) {
       stallStartTime = now
-    } else if (now - stallStartTime > STALL_TIMEOUT) {
+    } else if (now - stallStartTime > (props.roomMode ? 8000 : STALL_TIMEOUT)) {
       return true
     }
   } else {
@@ -458,9 +544,14 @@ const checkStreamStatus = () => {
     const now = Date.now()
     if (!loadStartTime) {
       loadStartTime = now
-    } else if (now - loadStartTime > 5000 && hasAlternativeStream.value) {
-      if (switchToNextStream()) {
-        streamCheckMessage.value = '正在切换备用线路...'
+    } else if (now - loadStartTime > (props.roomMode ? 8000 : 5000)) {
+      if (hasAlternativeStream.value) {
+        if (switchToNextStream()) {
+          streamCheckMessage.value = '正在切换备用线路...'
+          return
+        }
+      } else if (props.roomMode) {
+        scheduleRoomRetry('直播流加载超时，正在自动重试...', 5000)
       }
     }
     return
@@ -497,13 +588,17 @@ const checkStreamStatus = () => {
     )
 
     // 连续检测到问题达到阈值时，尝试切换流
-    if (
-      consecutiveIssueCount >= ISSUE_THRESHOLD &&
-      hasAlternativeStream.value
-    ) {
-      console.log('[LivePreview] 尝试切换到备用流...')
-      if (switchToNextStream()) {
-        streamCheckMessage.value = '正在切换备用线路...'
+    const issueThreshold = props.roomMode ? 3 : ISSUE_THRESHOLD
+    if (consecutiveIssueCount >= issueThreshold) {
+      if (hasAlternativeStream.value) {
+        console.log('[LivePreview] 尝试切换到备用流...')
+        if (switchToNextStream()) {
+          streamCheckMessage.value = '正在切换备用线路...'
+          return
+        }
+      }
+      if (props.roomMode) {
+        scheduleRoomRetry(`${issues.join('、')}，正在自动重试...`, 5000)
         return
       }
     }
@@ -529,14 +624,18 @@ const checkStreamStatus = () => {
  */
 const startStreamCheck = () => {
   stopStreamCheck()
-  // 直播间使用 xgplayer 原生错误处理 + 刷新插件，不再用黑屏/卡顿看门狗主动切流重建播放器
-  if (props.roomMode) return
+  clearRoomRetryTimer()
+  clearDelayedCheckTimer()
+  if (!canPullStream()) return
+  // 直播间同样启用黑屏/卡顿看门狗：异常时先切备用线路，全部失败再自动重试
+  if (props.roomMode && isSwitchingStream.value) return
 
   // 延迟开始检测，给直播流加载时间
   stallCheckTimer = setTimeout(() => {
+    if (!canPullStream()) return
     checkStreamStatus()
     streamCheckTimer = setInterval(checkStreamStatus, STREAM_CHECK_INTERVAL)
-  }, STREAM_CHECK_DELAY)
+  }, props.roomMode ? 2500 : STREAM_CHECK_DELAY)
 }
 
 /**
@@ -593,10 +692,7 @@ const switchToNextStream = (force = false): boolean => {
       loadStartTime = 0
 
       // 切换后延迟恢复检测
-      setTimeout(() => {
-        isSwitchingStream.value = false
-        startStreamCheck()
-      }, STREAM_CHECK_DELAY)
+      scheduleDelayedStreamCheck(STREAM_CHECK_DELAY)
 
       emit('streamSwitch', i)
       return true
@@ -650,10 +746,7 @@ const switchToStream = (index: number) => {
   loadStartTime = 0
 
   // 切换后延迟恢复检测
-  setTimeout(() => {
-    isSwitchingStream.value = false
-    startStreamCheck()
-  }, STREAM_CHECK_DELAY)
+  scheduleDelayedStreamCheck(STREAM_CHECK_DELAY)
 
   emit('streamSwitch', index)
 }
@@ -661,12 +754,16 @@ const switchToStream = (index: number) => {
 /**
  * 测量线路延迟
  */
-const measureStreamLatency = async (url: string): Promise<number> => {
+const measureStreamLatency = async (
+  url: string,
+  signal?: AbortSignal
+): Promise<number> => {
   try {
     const startTime = performance.now()
-    const response = await fetch(url, {
+    await fetch(url, {
       method: 'HEAD',
-      mode: 'no-cors' // 避免 CORS 问题
+      mode: 'no-cors', // 避免 CORS 问题
+      signal
     })
     const endTime = performance.now()
     return Math.round(endTime - startTime)
@@ -722,6 +819,9 @@ const detectStreamQuality = (url: string): string => {
 const initStreamInfo = async () => {
   const urls = streamUrls.value
   if (urls.length === 0) return
+  cancelLatencyMeasure()
+  const controller = new AbortController()
+  latencyAbortController = controller
 
   // 初始化流类型
   streamTypes.value = urls.map(url => detectStreamType(url))
@@ -730,9 +830,13 @@ const initStreamInfo = async () => {
   streamQualities.value = urls.map(url => detectStreamQuality(url))
 
   // 测量延迟（仅测量前几个线路，避免过多请求）
-  const latencyPromises = urls.slice(0, 5).map(url => measureStreamLatency(url))
+  const latencyPromises = urls
+    .slice(0, 5)
+    .map(url => measureStreamLatency(url, controller.signal))
   const latencies = await Promise.all(latencyPromises)
-  
+  if (controller.signal.aborted || isUnmounted) return
+  if (latencyAbortController === controller) latencyAbortController = null
+
   // 填充剩余线路的延迟为 -1
   streamLatencies.value = [
     ...latencies,
@@ -763,6 +867,7 @@ const closeStreamPanel = () => {
  * 重置流切换状态（当 URL 变化时调用）
  */
 const resetStreamState = () => {
+  clearRoomRetryTimer()
   currentStreamIndex.value = 0
   playerKey.value = Date.now() // 重置时也强制重新创建播放器
   failedStreamIndexes.value.clear()
@@ -789,10 +894,13 @@ const onError = () => {
   console.error('[LivePreview] 播放错误，尝试切换备用流')
 
   if (props.roomMode) {
-    // 直播间由 BasePlayer 内部自动切换 props.url 中的备用线路，所有线路失败才会回调到这里
-    isStreamAvailable.value = false
-    streamCheckMessage.value = '直播可能已结束'
-    emit('streamUnavailable')
+    // 先尝试 LivePreview 维护的全部线路（含不同清晰度/FLV/HLS 备用地址）
+    if (hasAlternativeStream.value && switchToNextStream(true)) {
+      streamCheckMessage.value = '正在切换备用线路...'
+      return
+    }
+    // 所有线路都失败时自动重建重试，避免黑屏后永久停在错误提示
+    scheduleRoomRetry('直播流连接失败，正在自动重试...', 5000)
     return
   }
 
@@ -813,6 +921,7 @@ const onError = () => {
  */
 const onEnded = () => {
   console.log('[LivePreview] 直播流结束')
+  clearRoomRetryTimer()
   isStreamAvailable.value = false
   streamCheckMessage.value = '直播已结束'
   emit('streamUnavailable')
@@ -882,9 +991,9 @@ const onPause = () => {
 // 当组件激活、连播开启且未暂停时开始倒计时
 const playerSettings = playerSettingStore()
 watch(
-  [() => props.isPlay, () => playerSettings.isAutoContinuous, isPaused],
-  ([isPlaying, isAutoContinuous, paused]) => {
-    if (props.showEnterOverlay && isPlaying && isAutoContinuous && !paused) {
+  [() => props.isPlay, () => playerSettings.isAutoContinuous, isPaused, isPageVisible],
+  ([isPlaying, isAutoContinuous, paused, visible]) => {
+    if (props.showEnterOverlay && isPlaying && isAutoContinuous && !paused && visible) {
       startCountdown()
     } else {
       stopCountdown()
@@ -894,10 +1003,54 @@ watch(
   { immediate: true }
 )
 
+// 页面切到后台/隐藏时暂停拉流并清理定时器，返回可见后再恢复
+const handleVisibilityChange = () => {
+  const visible = typeof document === 'undefined' ? true : !document.hidden
+  if (isPageVisible.value === visible) return
+  isPageVisible.value = visible
+  if (!visible) {
+    // 正在录播时继续保留直播流，录播结束后若页面仍不可见再停止拉流
+    if (keepAliveForRecording.value) return
+    stopStreamCheck()
+    clearRoomRetryTimer()
+    clearDelayedCheckTimer()
+    cancelLatencyMeasure()
+    stopCountdown()
+    showStreamPanel.value = false
+  } else if (props.isPlay && !isUnmounted) {
+    nextTick(() => startStreamCheck())
+  }
+}
+
+// 录播结束且页面处于后台时，停止继续拉流
+watch(
+  () => liveRecordState.isRecording,
+  (recording, prev) => {
+    if (recording || !prev || !props.roomMode) return
+    if (typeof document !== 'undefined' && document.hidden) {
+      stopStreamCheck()
+      clearRoomRetryTimer()
+      clearDelayedCheckTimer()
+      cancelLatencyMeasure()
+      stopCountdown()
+      showStreamPanel.value = false
+    }
+  }
+)
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
 // 组件销毁时清理定时器
 onBeforeUnmount(() => {
+  isUnmounted = true
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   stopCountdown()
   stopStreamCheck()
+  clearRoomRetryTimer()
+  clearDelayedCheckTimer()
+  cancelLatencyMeasure()
 })
 
 // 监听 isPlay 变化，控制流检测
@@ -912,6 +1065,9 @@ watch(
     } else {
       // 组件非激活时，停止检测并重置状态
       stopStreamCheck()
+      clearRoomRetryTimer()
+      clearDelayedCheckTimer()
+      cancelLatencyMeasure()
       isStreamAvailable.value = true
       streamCheckMessage.value = ''
     }
@@ -940,7 +1096,7 @@ watch(
   >
     <!-- 仅当前激活且正在播放的直播才创建播放器，离开或切走后销毁 HLS 实例，避免后台继续拉流 -->
     <BasePlayer
-      v-if="props.isPlay"
+      v-if="props.isPlay && (isPageVisible || keepAliveForRecording)"
       ref="basePlayerRef"
       :key="`player-${playerKey}`"
       :url="currentStreamUrl"
@@ -984,6 +1140,14 @@ watch(
       <div class="tip-hint" v-else>
         可能是主播暂时离开或网络问题
       </div>
+      <button
+        v-if="props.roomMode && streamCheckMessage !== '直播已结束'"
+        type="button"
+        class="tip-retry-btn"
+        @click.stop="retryAllStreams"
+      >
+        重新加载
+      </button>
     </div>
 
     <!-- 当前线路指示器（多线路时显示） -->
@@ -1515,6 +1679,23 @@ watch(
     font-size: 12px;
     color: rgba(255, 255, 255, 0.6);
     text-align: center;
+  }
+
+  .tip-retry-btn {
+    margin-top: 14px;
+    padding: 6px 18px;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    font-size: 13px;
+    line-height: 20px;
+    cursor: pointer;
+    transition: background 0.16s ease;
+
+    &:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
   }
 }
 
