@@ -14,7 +14,8 @@ import {
   LogIn,
   Bell,
   Music,
-  Radio
+  Radio,
+  Gamepad2
 } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
@@ -46,7 +47,8 @@ const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
   LogIn,
   Bell,
   Music,
-  Radio
+  Radio,
+  Gamepad2
 }
 
 export function Sidebar({ categories, selectedApiId, onSelectApi }: SidebarProps) {
