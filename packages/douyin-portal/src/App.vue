@@ -1,10 +1,11 @@
 <template>
   <router-view></router-view>
+  <GlobalRequestFeedback />
 </template>
 
 <script setup lang="ts">
 import useTheme from '@/composables/useTheme'
-import {} from 'vue'
+import GlobalRequestFeedback from '@/components/base/GlobalRequestFeedback.vue'
 import { userStore } from './stores/user'
 useTheme()
 

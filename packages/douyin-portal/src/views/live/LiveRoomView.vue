@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import LivePreviewPlayer from '@/components/video-player/LivePreviewPlayer.vue'
+import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 import SharePanel from '@/components/video/video-action/SharePanel.vue'
 import { playerSettingStore } from '@/stores/playerSetting'
 import {
@@ -965,12 +966,19 @@ watch(
 
     <!-- 错误态 -->
     <div v-else-if="errorMsg" class="room-error">
-      <div class="room-error-title">暂时无法进入直播间</div>
-      <div class="room-error-msg">{{ errorMsg }}</div>
-      <div class="room-error-actions">
-        <button type="button" class="btn-ghost" @click="goBack">返回直播</button>
-        <button type="button" class="btn-primary" @click="loadRoom">重新加载</button>
-      </div>
+      <ErrorPage
+        :show="false"
+        variant="inline"
+        image="serverError-image"
+        title="暂时无法进入直播间"
+        description="请稍后重试"
+        :showRetry="true"
+        retryText="重新加载"
+        :showHome="true"
+        homeText="返回直播"
+        @retry="loadRoom"
+        @home="goBack"
+      />
     </div>
 
     <template v-else>
@@ -1416,7 +1424,7 @@ watch(
   align-items: center;
   justify-content: center;
   gap: 14px;
-  background: radial-gradient(circle at 50% 35%, #232332 0%, #101015 65%);
+  background: var(--color-bg-b0);
 }
 
 .room-loading :deep(.loading) {

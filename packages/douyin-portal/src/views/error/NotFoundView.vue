@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import HeaderNav from '@/layout/components/HeaderNav.vue'
 import { useTitle } from '@vueuse/core'
-import {} from 'vue'
+import { useRouter } from 'vue-router'
 
-useTitle(window.location.href)
+useTitle('页面不存在')
+const router = useRouter()
 </script>
 <template>
   <div class="error-page">
@@ -27,8 +28,12 @@ useTitle(window.location.href)
           <div class="error-icon"></div>
         </div>
         <div class="error-message">页面不存在</div>
-        <div class="additional-info"></div>
-        <div class="action-buttons"></div>
+        <div class="additional-info">请检查链接是否正确，或返回首页继续浏览</div>
+        <div class="action-buttons">
+          <button type="button" class="home-btn" @click="router.push('/')">
+            返回首页
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -72,7 +77,7 @@ useTitle(window.location.href)
     .aside-logo {
       background: transparent !important;
       align-items: center;
-      background: #f2f2f4;
+      background: var(--color-bg-b0);
       display: flex;
       flex-basis: $sidebar-width-min;
       flex-shrink: 0;
@@ -159,6 +164,23 @@ useTitle(window.location.href)
     margin-top: 24px;
     display: flex;
     position: relative;
+
+    .home-btn {
+      min-width: 112px;
+      height: 36px;
+      padding: 0 20px;
+      border: 0;
+      border-radius: 6px;
+      background: var(--color-primary);
+      color: #fff;
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+
+      &:hover {
+        background: var(--color-primary-hover);
+      }
+    }
   }
 }
 </style>

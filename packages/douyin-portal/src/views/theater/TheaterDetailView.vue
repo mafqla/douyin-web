@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import BasePlayer from '@/components/video-player/BasePlayer.vue'
+import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 import { pickUrl } from '@/utils/channelFormat'
 import { toMediaProxyUrl } from '@/utils/mediaProxy'
 import { resolveSpadeKey, type ClearKeyDrmConfig } from '@/utils/clearKeyMse'
@@ -527,8 +528,19 @@ onMounted(() => {
       </div>
 
       <div v-else-if="errorMsg" class="lvd-error">
-        <span>{{ errorMsg }}</span>
-        <button type="button" @click="retryLoad">重新加载</button>
+        <ErrorPage
+          :show="false"
+          variant="inline"
+          image="serverError-image"
+          title="加载失败"
+          description="请稍后重试"
+          :showRetry="true"
+          retryText="重新加载"
+          :showHome="true"
+          homeText="返回放映厅"
+          @retry="retryLoad"
+          @home="router.push('/vs')"
+        />
       </div>
 
       <div v-else class="lvd-layout">

@@ -6,6 +6,7 @@ import { formatCount, pickUrl } from '@/utils/channelFormat'
 import { toMediaProxyUrl } from '@/utils/mediaProxy'
 import VideoComment from '@/components/video/video-comment/VideoComment.vue'
 import RelatedVideoItem from '@/views/video/components/RelatedVideoItem.vue'
+import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 
 interface SeriesEpisode {
   awemeId: string
@@ -746,11 +747,19 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-else-if="errorMsg" class="sd-error">
-      <span>{{ errorMsg }}</span>
-      <div class="sd-error-actions">
-        <button type="button" @click="initPage">重新加载</button>
-        <button type="button" @click="router.push('/series')">返回短剧频道</button>
-      </div>
+      <ErrorPage
+        :show="false"
+        variant="page"
+        image="serverError-image"
+        title="加载失败"
+        description="请稍后重试"
+        :showRetry="true"
+        retryText="重新加载"
+        :showHome="true"
+        homeText="返回短剧频道"
+        @retry="initPage"
+        @home="router.push('/series')"
+      />
     </div>
 
     <template v-else>
@@ -1155,7 +1164,7 @@ onBeforeUnmount(() => {
   height: 100vh;
   overflow: hidden;
   color: var(--color-text-t1);
-  background: #0b0c12;
+  background: var(--color-bg-b0);
 }
 
 .sd-backdrop {
@@ -1165,8 +1174,12 @@ onBeforeUnmount(() => {
   background-position: center;
   filter: blur(42px) brightness(0.9);
   transform: scale(1.22);
-  background-color: #10121a;
+  background-color: var(--color-bg-b1);
   z-index: 0;
+}
+
+:global(html[dark]) .sd-backdrop {
+  filter: blur(42px) brightness(0.55);
 }
 
 .sd-backdrop-shade {
@@ -1174,6 +1187,10 @@ onBeforeUnmount(() => {
   inset: 0;
   background: rgba(15, 17, 25, 0.42);
   z-index: 1;
+}
+
+:global(html[dark]) .sd-backdrop-shade {
+  background: rgba(0, 0, 0, 0.52);
 }
 
 .sd-top-left {
@@ -1747,6 +1764,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--color-bg-b0) 94%, transparent);
   color: var(--color-text-t1);
   backdrop-filter: blur(18px);
+  border-left: 1px solid var(--color-line-l2);
 }
 
 .sd-sidebar-tabs {
@@ -2267,20 +2285,10 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.sd-error-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.sd-error button {
-  border: 1px solid var(--color-line-l2);
-  background: var(--color-secondary-default);
-  color: var(--color-text-t1);
-  border-radius: 6px;
-  padding: 7px 16px;
-  font-size: 13px;
-  cursor: pointer;
-  font-family: inherit;
+.sd-error {
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
 }
 
 .sd-toast {

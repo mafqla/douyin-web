@@ -163,15 +163,14 @@ const scrollTabs = (direction: 'left' | 'right') => {
     <error-page
       v-if="loadError"
       :show="false"
-      title="加载失败"
+      title="网络开小差了"
       description="请检查网络连接后重试"
       image="noNetwork-image"
+      :showRetry="true"
+      retryText="重新加载"
       :style="{ height: '100%' }"
-    >
-      <template #actionBtns>
-        <button class="retry-btn" @click="handleRetry">重新加载</button>
-      </template>
-    </error-page>
+      @retry="handleRetry"
+    />
 
     <!-- 正常内容 -->
     <template v-else>

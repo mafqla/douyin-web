@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import apis from '@/api/apis'
 import ChannelTabs, { type ChannelTabItem } from '@/views/channel/components/ChannelTabs.vue'
+import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 import {
   THEATER_CATEGORIES,
   findTheaterCategoryByChannelKey,
@@ -323,8 +324,16 @@ onBeforeUnmount(() => {
       </div>
 
       <div v-else-if="errorMsg" class="vsc-error">
-        <span>{{ errorMsg }}</span>
-        <button type="button" @click="retryLoad">重新加载</button>
+        <ErrorPage
+          :show="false"
+          variant="inline"
+          image="serverError-image"
+          title="加载失败"
+          description="请稍后重试"
+          :showRetry="true"
+          retryText="重新加载"
+          @retry="retryLoad"
+        />
       </div>
 
       <template v-else>

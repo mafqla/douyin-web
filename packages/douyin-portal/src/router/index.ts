@@ -46,6 +46,31 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach((to) => {})
+const LANDING_MODE_ROUTES: Record<number, string> = {
+  1: '/',
+  2: '/discover',
+  3: '/follow'
+}
+
+let landingRedirectApplied = false
+
+router.beforeEach((to) => {
+  // 仅在应用启动后的首次进入根路径时，按“默认首页设置”跳转一次
+  if (landingRedirectApplied) return
+  landingRedirectApplied = true
+  if (to.path !== '/') return
+
+  let mode = 1
+  try {
+    const stored = Number(localStorage.getItem('landingMode'))
+    if ([1, 2, 3].includes(stored)) mode = stored
+  } catch {
+    // 忽略本地存储异常，使用默认推荐频道
+  }
+  const target = LANDING_MODE_ROUTES[mode]
+  if (target && target !== to.path) {
+    return { path: target, replace: true }
+  }
+})
 
 export default router

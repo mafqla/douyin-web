@@ -27,7 +27,7 @@ const landingModes = [
   { value: 3, label: '关注频道' }
 ]
 const storedLandingMode = Number(localStorage.getItem('landingMode'))
-const landingMode = ref([1, 2, 3].includes(storedLandingMode) ? storedLandingMode : 2)
+const landingMode = ref([1, 2, 3].includes(storedLandingMode) ? storedLandingMode : 1)
 const landingLoading = ref(false)
 const activeSubmenu = ref<'landing' | 'general' | null>(null)
 let submenuTimer: ReturnType<typeof setTimeout> | null = null
@@ -121,7 +121,10 @@ const fetchLandingMode = async () => {
     if (raw) {
       const info = typeof raw === 'string' ? JSON.parse(raw) : raw
       const mode = Number(info?.landing_mode)
-      if ([1, 2, 3].includes(mode)) landingMode.value = mode
+      if ([1, 2, 3].includes(mode)) {
+        landingMode.value = mode
+        localStorage.setItem('landingMode', String(mode))
+      }
     }
   } catch {
     // 未登录 / 接口异常时保持默认选中项
@@ -158,6 +161,7 @@ const applyLandingMode = (mode: number, localFallback = false) => {
 const changeLandingMode = async (mode: number) => {
   if (landingLoading.value) return
   if (landingMode.value === mode) {
+    localStorage.setItem('landingMode', String(mode))
     emit('close')
     return
   }

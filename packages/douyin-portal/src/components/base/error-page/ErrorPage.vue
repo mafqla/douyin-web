@@ -2,6 +2,7 @@
 import { type CSSProperties } from 'vue'
 
 type layoutEnum = 'vertical' | 'horizontal'
+type variantEnum = 'page' | 'inline'
 
 type imageEnum =
   | 'unfollow-image'
@@ -19,15 +20,30 @@ interface EmptyProps {
   image?: imageEnum
   imageStyle?: CSSProperties
   layout?: layoutEnum
-  show: boolean // 是否显示
+  variant?: variantEnum
+  showRetry?: boolean
+  retryText?: string
+  showHome?: boolean
+  homeText?: string
+  show: boolean // true 时展示默认插槽内容，false 时展示错误页
   //自定义style
   style?: CSSProperties
 }
 
-defineProps<EmptyProps>()
+withDefaults(defineProps<EmptyProps>(), {
+  variant: 'page',
+  showRetry: false,
+  retryText: '重新加载',
+  showHome: false,
+  homeText: '返回首页'
+})
 defineOptions({
   name: 'error-page'
 })
+const emit = defineEmits<{
+  (e: 'retry'): void
+  (e: 'home'): void
+}>()
 defineSlots<{
   // 默认插槽
   default(): any
@@ -37,19 +53,46 @@ defineSlots<{
 </script>
 
 <template>
-  <div class="error-page" v-if="!show" :style="style">
+  <div
+    class="error-page"
+    :class="[variant, layout || 'vertical']"
+    v-if="!show"
+    :style="style"
+  >
     <div :class="['container', layout || 'vertical']">
       <div class="error-content" aria-label="Error Message">
         <div class="icon-placeholder">
           <div class="error-icon" :style="imageStyle" :class="image"></div>
         </div>
-        <div class="error-message">
+        <div v-if="title" class="error-message">
           {{ title }}
         </div>
-        <div class="additional-info">
+        <div v-if="description" class="additional-info">
           {{ description }}
         </div>
-        <div class="action-buttons"><slot name="actionBtns" /></div>
+        <div
+          v-if="$slots.actionBtns || showRetry || showHome"
+          class="action-buttons"
+        >
+          <slot name="actionBtns">
+            <button
+              v-if="showHome"
+              type="button"
+              class="error-action-btn secondary"
+              @click="emit('home')"
+            >
+              {{ homeText }}
+            </button>
+            <button
+              v-if="showRetry"
+              type="button"
+              class="error-action-btn primary"
+              @click="emit('retry')"
+            >
+              {{ retryText }}
+            </button>
+          </slot>
+        </div>
       </div>
     </div>
   </div>
@@ -66,6 +109,8 @@ defineSlots<{
   flex-direction: column;
   align-items: stretch;
   display: flex;
+  position: relative;
+  overflow: hidden;
   &:before {
     content: '';
     height: 300px;
@@ -79,6 +124,14 @@ defineSlots<{
     top: 0;
     left: 0;
     right: 0;
+  }
+
+  &.inline {
+    min-height: 360px;
+    background-color: transparent;
+    &:before {
+      display: none;
+    }
   }
 }
 html[dark] .error-page::before {
@@ -103,6 +156,8 @@ html[dark] .error-page::before {
   align-items: center;
   display: flex;
   position: relative;
+  padding: 24px;
+  box-sizing: border-box;
 
   .icon-placeholder {
     margin-bottom: 27px;
@@ -155,12 +210,50 @@ html[dark] .error-page::before {
     font-size: 14px;
     line-height: 22px;
     text-align: center;
+    max-width: 420px;
   }
 
   .action-buttons {
     margin-top: 24px;
     display: flex;
     justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }
+}
+
+.error-action-btn {
+  min-width: 112px;
+  height: 36px;
+  padding: 0 20px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 36px;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+
+  &.primary {
+    border: 0;
+    background: var(--color-primary);
+    color: #fff;
+
+    &:hover {
+      background: var(--color-primary-hover);
+    }
+  }
+
+  &.secondary {
+    border: 1px solid var(--color-line-l2);
+    background: transparent;
+    color: var(--color-text-t1);
+
+    &:hover {
+      background: var(--color-fill-hover);
+    }
   }
 }
 </style>

@@ -63,6 +63,7 @@ declare module 'vue' {
     ErrorPage: typeof import('./src/components/base/error-page/ErrorPage.vue')['default']
     FolderDetail: typeof import('./src/components/user/user-collection/collection-folder/FolderDetail.vue')['default']
     FolderItem: typeof import('./src/components/user/user-collection/collection-folder/FolderItem.vue')['default']
+    GlobalRequestFeedback: typeof import('./src/components/base/GlobalRequestFeedback.vue')['default']
     HeaderAvatar: typeof import('./src/components/header/header-avatar/HeaderAvatar.vue')['default']
     HotItem: typeof import('./src/components/discover/hot-item/HotItem.vue')['default']
     HoverDropdown: typeof import('./src/components/base/hover-dropdown/HoverDropdown.vue')['default']

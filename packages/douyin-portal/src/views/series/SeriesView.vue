@@ -6,6 +6,7 @@ import type { IAwemeInfo } from '@/api/types/common/aweme'
 import ChannelTabs, { type ChannelTabItem } from '@/views/channel/components/ChannelTabs.vue'
 import SidebarModalPlayer from '@/views/player/SidebarModalPlayer.vue'
 import { Loading } from '@/components/base'
+import ErrorPage from '@/components/base/error-page/ErrorPage.vue'
 import { formatCount, pickUrl } from '@/utils/channelFormat'
 import { useSidebarStore } from '@/stores/sidebar'
 import { videosCtrolStore } from '@/stores/videosControl'
@@ -566,8 +567,16 @@ onBeforeUnmount(() => {
       </template>
 
       <div v-else class="series-error">
-        <span>{{ errorMsg }}</span>
-        <button type="button" @click="init">重新加载</button>
+        <ErrorPage
+          :show="false"
+          variant="inline"
+          image="serverError-image"
+          title="加载失败"
+          description="请稍后重试"
+          :showRetry="true"
+          retryText="重新加载"
+          @retry="init"
+        />
       </div>
     </div>
 
@@ -675,8 +684,8 @@ onBeforeUnmount(() => {
 .series-card {
   border: 0;
   padding: 0;
-  background: #252632;
-  color: inherit;
+  background: var(--color-bg-b1-white);
+  color: var(--color-text-t1);
   text-align: left;
   cursor: pointer;
   min-width: 0;
@@ -773,7 +782,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   padding: clamp(12px, calc(0.714286vw + 4px), 18px) 16px 16px;
   box-sizing: border-box;
-  background: #252632;
+  background: var(--color-bg-b1-white);
 }
 
 .series-card-title {
@@ -781,7 +790,7 @@ onBeforeUnmount(() => {
   font-size: clamp(14px, calc(0.535714vw + 7px), 18px);
   line-height: 1.35;
   font-weight: 500;
-  color: #fff;
+  color: var(--color-text-t1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -794,7 +803,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   font-size: clamp(11px, calc(0.357143vw + 6px), 13px);
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--color-text-t3);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -831,8 +840,12 @@ onBeforeUnmount(() => {
   font-size: 14px;
 }
 
-.series-empty button,
-.series-error button {
+.series-error {
+  height: auto;
+  min-height: 55vh;
+}
+
+.series-empty button {
   border: 1px solid var(--color-line-l2);
   background: var(--color-secondary-default);
   color: var(--color-text-t1);
@@ -849,10 +862,10 @@ onBeforeUnmount(() => {
   z-index: 1200;
   display: flex;
   flex-direction: column;
-  background: #252632;
+  background: var(--color-bg-b1-white);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.3);
   cursor: pointer;
 }
 
@@ -883,7 +896,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  background: #252632;
+  background: var(--color-bg-b1-white);
   overflow: hidden;
 }
 
@@ -891,7 +904,7 @@ onBeforeUnmount(() => {
   font-size: clamp(12px, calc(0.446429vw + 5.94px), 17px);
   line-height: 1.4;
   font-weight: 600;
-  color: #fff;
+  color: var(--color-text-t1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -904,7 +917,7 @@ onBeforeUnmount(() => {
   gap: 5px;
   font-size: clamp(10px, calc(0.267857vw + 5.56px), 12px);
   line-height: 1.5;
-  color: #a1a3ad;
+  color: var(--color-text-t3);
   overflow: hidden;
   white-space: nowrap;
 }

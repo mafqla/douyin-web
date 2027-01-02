@@ -1,13 +1,23 @@
 import axios, { type AxiosRequestHeaders } from 'axios'
+import {
+  reportFatalRequestError,
+  reportRequestSuccess
+} from '@/composables/useGlobalRequestError'
+
+const requestTimeout =
+  Number(import.meta.env.VITE_TIMEOUT || import.meta.env.VITE_TIME_OUT) || 5000
+
 const request = axios.create({
   baseURL: import.meta.env.VITE_BASE_URL,
-  timeout: import.meta.env.VITE_TIMEOUT,
+  timeout: requestTimeout,
   withCredentials: true
 })
 
 // 请求拦截器
 request.interceptors.request.use(
   (config) => {
+    // 记录请求开始时间，供全局错误页按 5 秒阈值倒计时
+    ;(config as any).__startedAt = Date.now()
     // const token = localStorage.getItem('token')
     config.headers = {
       // authorization: token || ''
@@ -43,6 +53,7 @@ request.interceptors.request.use(
 // 响应拦截器
 request.interceptors.response.use(
   (response) => {
+    reportRequestSuccess()
     if (response.status === 200) {
       const data = response.data || {}
       // 确保列表字段有默认值，防止 undefined 导致的错误
@@ -55,6 +66,8 @@ request.interceptors.response.use(
   },
 
   async (err) => {
+    const startedAt = Number(err?.config?.__startedAt) || Date.now()
+    reportFatalRequestError(err, startedAt)
     console.log(err)
     return Promise.reject(err)
   }
